@@ -12,7 +12,7 @@ import { loadContent, metadata, provenance, searchCards } from './content.mjs';
 import { addEvent, allEvents } from './store.mjs';
 import { classify } from './classify.mjs';
 import { writeRequestLog } from './request-log.mjs';
-import { persistenceReady } from './persistence.mjs';
+import { persistenceReady, storedEvents } from './persistence.mjs';
 import { modelReady, modelName } from './model-client.mjs';
 import { contentForCourse, courseRevisions, courseSchedule, saveCourseSchedule,
   coursePosition, canEditCourse, sourceInventory } from './course-system.mjs';
@@ -318,11 +318,20 @@ app.post('/api/studio/template/restore', demoAccount, operatorOnly, async (req, 
 });
 app.post('/api/logout', demoAccount, async (req, res) => { await revokeSession(req.demoToken); res.sendStatus(204); });
 app.get('/api/me', demoAccount, async (req, res) => res.json(req.demoAccount));
-app.get('/api/student', demoAccount, async (req, res) => req.demoAccount.role === 'student'
-  ? res.json({ ...await studentSummary(req.demoAccount), insights: await studentInsights(req.demoAccount.id),
-      imports: await studentImports(req.demoAccount.id), calls: (await mcpCallEvents(null, req.demoAccount.id)).slice(-30).reverse()
-        .map(({ id, at, tool, arguments: args, client, courseVersion }) => ({ id, at, tool, arguments: args, client, courseVersion })) })
-    : res.status(403).json({ error: 'Student account required' }));
+app.get('/api/student', demoAccount, async (req, res) => {
+  if (req.demoAccount.role !== 'student') return res.status(403).json({ error: 'Student account required' });
+  const [calls, reflections] = await Promise.all([mcpCallEvents(null, req.demoAccount.id), storedEvents()]);
+  const ownReflections = reflections.filter(event => event.studentId === req.demoAccount.id);
+  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+  const timeline = Array.from({ length: 14 }, (_, index) => {
+    const date = new Date(today.getTime() - (13 - index) * 86400000).toISOString().slice(0, 10);
+    return { date, requests: calls.filter(event => event.tool && event.at?.startsWith(date)).length,
+      reflections: ownReflections.filter(event => event.at?.startsWith(date)).length };
+  });
+  return res.json({ ...await studentSummary(req.demoAccount), insights: await studentInsights(req.demoAccount.id),
+    imports: await studentImports(req.demoAccount.id), timeline, calls: calls.slice(-30).reverse()
+      .map(({ id, at, tool, arguments: args, client, courseVersion }) => ({ id, at, tool, arguments: args, client, courseVersion })) });
+});
 app.post('/api/student/import', demoAccount, async (req, res) => {
   if (req.demoAccount.role !== 'student') return res.status(403).json({ error: 'Student account required' });
   try { return res.status(201).json(await importChatExport(req.demoAccount.id, req.demoAccount.courseId,

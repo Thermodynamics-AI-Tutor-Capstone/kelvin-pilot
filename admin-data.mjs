@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readState, mutateState, storedEvents, storedRpcEvents } from './persistence.mjs';
-import { courses } from './demo.mjs';
+import { readState, mutateState, storedEvents, storedRpcEvents, storedUsage } from './persistence.mjs';
+import { courses, courseFiles } from './demo.mjs';
+import { contentForCourse } from './course-system.mjs';
 import { studentInsights } from './learning-data.mjs';
 
 const accountsKey = 'accounts.json';
@@ -25,10 +26,26 @@ export async function adminOverview() {
 export async function adminAnalytics(courseId = '') {
   const all = await courses();
   if (courseId && !all.some(course => course.id === courseId)) throw new Error('Course unavailable');
-  const [calls, reflections] = await Promise.all([storedRpcEvents(), storedEvents()]);
-  const selected = calls.filter(event => !courseId || event.courseId === courseId);
+  const [calls, reflections, usageByCourse] = await Promise.all([storedRpcEvents(), storedEvents(),
+    Promise.all(all.filter(course => !courseId || course.id === courseId).map(async course => ({ course,
+      usage: await storedUsage(course.id), content: await contentForCourse(course.id), files: await courseFiles(course.id) })))]);
+  const selected = calls.filter(event => event.role === 'student' && (!courseId || event.courseId === courseId));
   const saved = reflections.filter(event => !courseId || event.courseId === courseId);
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+  const weekly = (at) => { const age = Math.floor((today.getTime() - Date.parse(`${String(at).slice(0, 10)}T00:00:00Z`)) / 86400000);
+    return age >= 0 && age < 7 ? 'recent' : age >= 7 && age < 14 ? 'previous' : null; };
+  const weeks = { recent: 0, previous: 0 };
+  for (const event of selected) if (event.tool && weekly(event.at)) weeks[weekly(event.at)]++;
+  const lessonCounts = new Map();
+  for (const { course, usage, content, files } of usageByCourse) for (const event of usage) {
+    if (!['get_card', 'get_course_file'].includes(event.tool) || !event.cardId) continue;
+    const period = weekly(event.at); if (!period) continue;
+    const id = `${course.id}:${event.cardId}`;
+    const entry = lessonCounts.get(id) || { id, title: content.cards.get(event.cardId)?.title ||
+      files.find(file => file.id === event.cardId)?.name || event.cardId, course: course.title, recent: 0, previous: 0 };
+    entry[period]++; lessonCounts.set(id, entry);
+  }
+  const lessonTrends = [...lessonCounts.values()].sort((a, b) => b.recent - a.recent || b.previous - a.previous).slice(0, 8);
   const timeline = Array.from({ length: 14 }, (_, index) => {
     const date = new Date(today.getTime() - (13 - index) * 86400_000).toISOString().slice(0, 10);
     return { date, requests: selected.filter(event => event.at?.startsWith(date) && event.tool).length,
@@ -38,7 +55,7 @@ export async function adminAnalytics(courseId = '') {
     const value = event[key]; if (value) counts[value] = (counts[value] || 0) + 1;
     return counts;
   }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, count]) => ({ id, count }));
-  return { timeline, requests: selected.filter(event => event.tool).length, reflections: saved.length,
+  return { timeline, weeks, lessonTrends, requests: selected.filter(event => event.tool).length, reflections: saved.length,
     students: new Set(selected.map(event => event.studentId).filter(Boolean)).size,
     tools: tally(selected.filter(event => event.tool), 'tool'), courses: tally(selected.filter(event => event.tool), 'courseId') };
 }

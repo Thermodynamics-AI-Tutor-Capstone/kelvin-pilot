@@ -78,9 +78,19 @@ export async function renderLibrary({ state, api, escapeHtml: esc, loadCourse, r
         <div id="file-drop" class="file-drop">Drop files here to add them to this folder.</div>` : ''}
       ${editable && (section === 'rules' || section.startsWith('lesson:')) ? `<button class="button secondary" id="new-content">+ New ${section === 'rules' ? 'teaching rule' : 'lesson'}</button>` : ''}
       <p id="library-message" class="error" role="status"></p><div class="library-grid">${entries || '<p class="muted">Nothing here yet.</p>'}</div>
-      <div id="library-preview"></div></section></div>
+      </section></div><div id="library-backdrop" hidden></div><aside id="library-preview" role="dialog" aria-modal="true" aria-label="Library item" hidden></aside>
       ${editable && section === 'uploads' ? '<input id="file-picker" class="visually-hidden" type="file" accept=".pdf,.txt,.md,.csv" multiple>' : ''}`;
   const message = text => { const node = document.querySelector('#library-message'); if (node) node.textContent = text; };
+  const closePreview = () => { const pane = document.querySelector('#library-preview');
+    if (!pane) return; pane.hidden = true; pane.classList.remove('open'); document.querySelector('#library-backdrop').hidden = true;
+    state.librarySelected = null; };
+  const showPreview = pane => { pane.hidden = false; pane.classList.add('open');
+    document.querySelector('#library-backdrop').hidden = false; pane.scrollTop = 0;
+    pane.querySelector('[data-close-preview]')?.focus(); };
+  body.querySelector('#library-backdrop').addEventListener('click', closePreview);
+  const escapePreview = event => { if (event.key === 'Escape' && !document.querySelector('#library-preview')?.hidden) closePreview(); };
+  document.removeEventListener('keydown', state.libraryEscapePreview);
+  state.libraryEscapePreview = escapePreview; document.addEventListener('keydown', escapePreview);
   const refresh = async () => { state.detail = await api(`/api/courses/${encodeURIComponent(state.courseId)}`); await renderLibrary({ state, api, escapeHtml: esc, loadCourse, renderWorkspace, showError }); };
   body.querySelector('#library-course')?.addEventListener('change', async event => {
     state.courseId = event.target.value; state.folder = ''; state.librarySection = 'root'; state.librarySelected = null;
@@ -101,7 +111,7 @@ export async function renderLibrary({ state, api, escapeHtml: esc, loadCourse, r
     }).catch(e => showError(e.message));
   });
   body.querySelectorAll('[data-item-id]').forEach(button => button.addEventListener('click', () =>
-    openItem(button.dataset.itemKind, button.dataset.itemId).catch(e => message(e.message))));
+    openItem(button.dataset.itemKind, button.dataset.itemId).catch(e => { closePreview(); message(e.message); })));
   body.querySelector('#course-form')?.addEventListener('submit', async event => {
     event.preventDefault(); try { const created = await api('/api/courses', { method: 'POST', body: Object.fromEntries(new FormData(event.currentTarget)) });
       state.courseId = created.id; state.librarySection = 'root'; await loadCourse(); }
@@ -113,13 +123,15 @@ export async function renderLibrary({ state, api, escapeHtml: esc, loadCourse, r
     const id = window.prompt(`New ${kind === 'skill' ? 'teaching rule' : 'lesson'} ID (letters, numbers, hyphens):`);
     if (!id) return;
     if (!/^[\w:-]{2,120}$/.test(id.trim())) return message('Use letters, numbers, hyphens, or colons.');
-    openItem(kind, id.trim(), true).catch(e => message(e.message));
+    openItem(kind, id.trim(), true).catch(e => { closePreview(); message(e.message); });
   });
 
   async function openItem(kind, id, isNew = false) {
     if (state.librarySourceUrl) { URL.revokeObjectURL(state.librarySourceUrl); state.librarySourceUrl = null; }
     state.librarySelected = { kind, id };
     const pane = document.querySelector('#library-preview'); if (!pane) return;
+    pane.innerHTML = '<div class="file-preview-head"><h3>Opening item…</h3><button class="quiet" data-close-preview type="button">Close</button></div>';
+    showPreview(pane);
     const item = isNew ? { id, title: '', description: '', content: '', kind: section.slice(7) || 'topic' } :
       kind === 'file' ? await api(`${coursePath}/files/${encodeURIComponent(id)}`) :
       state.account.role === 'sample' ? await api(`/api/public-content/${kind === 'skill' ? 'skills' : 'cards'}/${encodeURIComponent(id)}`, { auth: false }) :
@@ -132,7 +144,7 @@ export async function renderLibrary({ state, api, escapeHtml: esc, loadCourse, r
       draft = (kind === 'skill' ? data.skills : data.cards).find(value => value.id === id) || item;
       revision = state.courseId === 'demo-me300' ? data.state.templateDraftRevision : data.state.draftRevision;
     }
-    pane.innerHTML = `<div class="file-preview-head"><h3>${esc(draft.title || draft.name || id)}</h3><span>${kind === 'skill' ? 'Teaching rule' : KIND_LABELS[draft.kind] || 'Lesson'}</span></div>
+    pane.innerHTML = `<div class="file-preview-head"><div><p class="eyebrow">${kind === 'skill' ? 'Teaching rule' : KIND_LABELS[draft.kind] || 'Lesson'}</p><h3>${esc(draft.title || draft.name || id)}</h3></div><button class="quiet" data-close-preview type="button">Close</button></div>
       ${editable ? `<form id="library-editor"><label>Title<input name="title" maxlength="160" required value="${esc(draft.title || draft.name || '')}"></label>
         <label>Description<textarea name="description" maxlength="1000">${esc(draft.description || '')}</textarea></label>
         <label>Content<textarea name="body" rows="14" required>${esc(draft.body || draft.content || '')}</textarea></label>
@@ -140,6 +152,8 @@ export async function renderLibrary({ state, api, escapeHtml: esc, loadCourse, r
         `<p>${esc(item.description || '')}</p><pre>${esc(item.content || '')}</pre>`}
       ${editable && !isNew ? '<details id="source-details"><summary>View source file and references</summary><p>Loading source…</p></details>' : ''}
       <p id="preview-message" role="status"></p>`;
+    pane.querySelector('[data-close-preview]').addEventListener('click', closePreview);
+    pane.querySelector('[data-close-preview]').focus();
     if (editable && !isNew) {
       const source = await api(`${coursePath}/content/${kind}/${encodeURIComponent(id)}/source`).catch(() => null);
       const details = pane.querySelector('#source-details');
@@ -165,11 +179,13 @@ export async function renderLibrary({ state, api, escapeHtml: esc, loadCourse, r
   }
 
   async function renderFilePreview(item, pane) {
-    pane.innerHTML = `<div class="file-preview-head"><h3>${esc(item.name)}</h3><span>v${esc(item.version)}</span></div>
+    pane.innerHTML = `<div class="file-preview-head"><div><p class="eyebrow">File · v${esc(item.version)}</p><h3>${esc(item.name)}</h3></div><button class="quiet" data-close-preview type="button">Close</button></div>
       ${editable ? `<form id="file-text-editor"><label>Readable text<textarea name="text" rows="14" required>${esc(item.content)}</textarea></label>
         <button class="button">Save text</button></form>` : `<pre>${esc(item.content)}</pre>`}
       ${editable ? '<details id="original-file"><summary>View original source file</summary><p>Loading…</p></details>' : ''}
       <p id="preview-message" role="status"></p>`;
+    pane.querySelector('[data-close-preview]').addEventListener('click', closePreview);
+    pane.querySelector('[data-close-preview]').focus();
     pane.querySelector('#file-text-editor')?.addEventListener('submit', async event => {
       event.preventDefault(); try { await api(`${coursePath}/files/${encodeURIComponent(item.id)}/text`, { method: 'PUT',
         body: { text: event.currentTarget.elements.text.value } }); pane.querySelector('#preview-message').textContent = 'Text saved for Kelvin.'; }

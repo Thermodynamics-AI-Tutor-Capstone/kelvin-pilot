@@ -18,7 +18,9 @@ const demoAnalytics = () => {
     questionTrends: [{ id: 'topic:m7-07-entropy', previous: 16, recent: 29 }, { id: 'topic:m5-04-energy-conservation', previous: 14, recent: 24 }, { id: 'topic:m4-03-phase-decision-tree', previous: 11, recent: 19 }, { id: 'topic:m6-03-example-steady-flow-energy-conservation', previous: 9, recent: 15 }, { id: 'topic:m8-03-heat-pump-refrigerator', previous: 7, recent: 13 }],
     cardTrends: [{ id: 'topic:m7-07-entropy', previous: 15, recent: 30 }, { id: 'topic:m4-03-phase-decision-tree', previous: 11, recent: 21 }, { id: 'topic:m5-04-energy-conservation', previous: 13, recent: 19 }, { id: 'topic:m6-03-example-steady-flow-energy-conservation', previous: 7, recent: 14 }],
     misconceptionTrends: [{ id: 'misc:m15-adiabatic-implies-isentropic', previous: 6, recent: 14 }, { id: 'misc:m01-heat-energy-temperature-conflated', previous: 9, recent: 11 }, { id: 'misc:m05-adiabatic-and-isothermal-conflated', previous: 8, recent: 10 }, { id: 'misc:m07-work-is-not-energy-transfer', previous: 7, recent: 9 }],
-    misconceptions: [{ id: 'misc:m15-adiabatic-implies-isentropic', count: 13 }, { id: 'misc:m01-heat-energy-temperature-conflated', count: 9 }] };
+    misconceptions: [{ id: 'misc:m15-adiabatic-implies-isentropic', count: 13 }, { id: 'misc:m01-heat-energy-temperature-conflated', count: 9 }],
+    tools: [{ id: 'get_card', count: 128 }, { id: 'search_course', count: 92 }, { id: 'ask_kelvin', count: 61 },
+      { id: 'save_reflection', count: 37 }] };
 };
 function error(message) { const node = document.querySelector('#message'); if (node) node.textContent = message; }
 async function api(path, { method = 'GET', body, auth = true } = {}) {
@@ -142,7 +144,8 @@ function chart(title, series, field, color) {
 }
 function comparison(items, title) {
   if (!items?.length) return `<section class="panel"><h2>${title}</h2><p class="muted">No visible data yet.</p></section>`;
-  const names = new Map((state.detail?.cards || []).map(card => [card.id, card.title]));
+  const names = new Map([...(state.detail?.cards || []).map(card => [card.id, card.title]),
+    ...(state.detail?.files || []).map(file => [file.id, file.name])]);
   const max = Math.max(1, ...items.map(item => Math.max(item.recent, item.previous)));
   return `<section class="panel"><h2>${title}</h2><div class="compare-list">${items.map(item =>
     `<div class="compare-row"><div class="compare-label"><strong>${escapeHtml(names.get(item.id) || item.id)}</strong><span>${item.previous} → ${item.recent}</span></div>
@@ -154,6 +157,40 @@ function rankedBars(items, title, names = {}) {
   return `<section class="panel"><h2>${title}</h2>${items.length ? `<div class="ranked-bars">${items.map(item =>
     `<div><span>${escapeHtml(names[item.id] || item.id)}</span><strong>${item.count}</strong><i style="width:${Math.max(3, item.count / max * 100)}%"></i></div>`).join('')}</div>` :
     '<p class="muted">No activity yet.</p>'}</section>`;
+}
+function weeklyChange(recent, previous) {
+  if (!previous) return recent ? `${recent} in the past 7 days · none in the prior 7` : 'No activity in the past 14 days';
+  const delta = Math.round((recent - previous) / previous * 100);
+  return `${recent} in the past 7 days · ${previous} in the prior 7 · ${delta > 0 ? '+' : ''}${delta}%`;
+}
+function lessonComparison(items, title, showCourse = false) {
+  const names = new Map([...(state.detail?.cards || []).map(card => [card.id, card.title]),
+    ...(state.detail?.files || []).map(file => [file.id, file.name])]);
+  const ranked = [...(items || [])].sort((a, b) => b.recent - a.recent || b.previous - a.previous).slice(0, 6);
+  const max = Math.max(1, ...ranked.map(item => Math.max(item.recent, item.previous)));
+  return `<section class="panel lesson-panel"><div class="section-title"><div><h2>${escapeHtml(title)}</h2><p class="muted">Course content opened by students in the past 7 days and the 7 days before that.</p></div></div>
+    ${ranked.length ? `<div class="lesson-rows">${ranked.map(item => `<div class="lesson-row"><div class="lesson-name"><strong>${escapeHtml(item.title || names.get(item.id) || item.id)}</strong>
+      ${showCourse ? `<small>${escapeHtml(item.course)}</small>` : ''}</div><div class="lesson-bars"><i style="width:${item.previous / max * 100}%"></i><i style="width:${item.recent / max * 100}%"></i></div>
+      <span>${item.previous} → <strong>${item.recent}</strong></span></div>`).join('')}</div><p class="legend"><i></i> Prior 7 days <i></i> Past 7 days</p>` :
+      '<p class="muted">No lesson opens were recorded in either week. This chart will fill as students use Kelvin.</p>'}</section>`;
+}
+function activityMix(items) {
+  const categories = [
+    ['Open material', ['get_card', 'get_course_file'], '#247a82'],
+    ['Ask or search', ['ask_kelvin', 'search_course'], '#ba7446'],
+    ['Save learning', ['save_reflection'], '#7774ae']
+  ];
+  const counts = categories.map(([name, tools, color]) => ({ name, color,
+    count: (items || []).filter(item => tools.includes(item.id)).reduce((sum, item) => sum + item.count, 0) }));
+  const known = new Set(categories.flatMap(([, tools]) => tools));
+  counts.push({ name: 'Other tools', color: '#9bacb1', count: (items || []).filter(item => !known.has(item.id)).reduce((sum, item) => sum + item.count, 0) });
+  const total = counts.reduce((sum, item) => sum + item.count, 0); let cursor = 0;
+  const gradient = counts.filter(item => item.count).map(item => { const start = cursor; cursor += item.count / total * 100;
+    return `${item.color} ${start}% ${cursor}%`; }).join(', ');
+  return `<section class="panel mix-panel"><h2>How students used Kelvin</h2><p class="muted">Share of all recorded student tool calls in this view.</p>
+    ${total ? `<div class="mix-content"><div class="mix-donut" style="background:conic-gradient(${gradient})" role="img" aria-label="Tool usage shares"><div><strong>${total}</strong><small>calls</small></div></div>
+      <div class="mix-legend">${counts.filter(item => item.count).map(item => `<div><i style="background:${item.color}"></i><span>${item.name}</span><strong>${Math.round(item.count / total * 100)}%</strong></div>`).join('')}</div></div>` :
+      '<p class="muted">No student tool calls recorded yet.</p>'}</section>`;
 }
 const overviewOptions = () => state.courses.filter(course => state.account.role === 'operator' || course.professorId === state.account.id);
 function overviewSelector() {
@@ -177,11 +214,12 @@ async function renderOverallActivity() {
   const data = await api('/api/admin/analytics');
   if (state.tab !== 'activity' || state.overviewCourseId) return;
   body.querySelector('#overview-loading')?.remove();
-  body.insertAdjacentHTML('beforeend', `<div class="admin-stats"><div><small>Students</small><strong>${data.students}</strong></div>
-    <div><small>MCP calls</small><strong>${data.requests}</strong></div><div><small>Saved reflections</small><strong>${data.reflections}</strong></div></div>
-    <div class="chart-grid">${chart('MCP requests', data.timeline, 'requests', '#247a82')}${chart('Saved reflections', data.timeline, 'reflections', '#ba7446')}</div>
-    <div class="chart-grid">${rankedBars(data.tools, 'Tools used')}${rankedBars(data.courses, 'Activity by course',
-      Object.fromEntries(state.courses.map(course => [course.id, course.title])))}</div>`);
+  body.insertAdjacentHTML('beforeend', `<section class="panel insight-banner"><p class="eyebrow">Across all courses · last 14 days</p><h3>${escapeHtml(weeklyChange(data.weeks.recent, data.weeks.previous))}</h3>
+    <p>Student MCP requests. Use the lesson comparison to see which materials drew attention; a high count alone does not show whether students understood them.</p></section>
+    ${lessonComparison(data.lessonTrends, 'Which lessons are students opening?', true)}
+    <div class="chart-grid">${chart('Student requests by day', data.timeline, 'requests', '#247a82')}${activityMix(data.tools)}</div>
+    <details class="more-detail"><summary>More course context</summary><div class="chart-grid">${chart('Saved reflections by day', data.timeline, 'reflections', '#ba7446')}${rankedBars(data.courses, 'Calls by course',
+      Object.fromEntries(state.courses.map(course => [course.id, course.title])))}</div></details>`);
 }
 function renderActivity() {
   if (state.account.role === 'operator' && !state.overviewCourseId) {
@@ -193,13 +231,13 @@ function renderActivity() {
   body.innerHTML = `<div class="section-title"><div><h2>Overview <span class="period-label">Last 14 days</span>${sample ? '<span class="sample-badge">Sample data</span>' : ''}</h2>
     <p class="muted">${escapeHtml(state.detail?.course?.title || 'Course')} · requests, reflections, and learning trends.</p></div>
     ${state.account.role === 'sample' ? '' : overviewSelector()}</div>
-    ${!sample ? `<div class="admin-stats"><div><small>Students</small><strong>${escapeHtml(real?.students ?? 0)}</strong></div>
-      <div><small>MCP calls</small><strong>${escapeHtml(real?.toolCalls ?? 0)}</strong></div>
-      <div><small>Saved reflections</small><strong>${escapeHtml(real?.reflections ?? 0)}</strong></div></div>` : ''}
     ${!data || data.suppressed ? `<div class="panel empty-state"><h2>No class activity to show yet</h2><p>Charts appear after five students use this course.</p></div>` :
-    `<div class="chart-grid">${chart('MCP requests', data.timeline, 'requests', '#247a82')}${chart('Saved learning reflections', data.timeline, 'reflections', '#ba7446')}</div>
-    <div class="chart-grid">${comparison(data.questionTrends, 'Questions by topic')}${comparison(data.misconceptionTrends, 'Misconceptions to revisit')}</div>
-    <details class="more-detail"><summary>More breakdowns</summary><div class="chart-grid">${comparison(data.topicTrends, 'Topics students saved')}${comparison(data.cardTrends, 'Course content opened')}</div></details>
+    `<section class="panel insight-banner"><p class="eyebrow">Course activity · last 14 days</p><h3>${escapeHtml(weeklyChange(data.timeline.slice(-7).reduce((n, d) => n + (d.requests || 0), 0), data.timeline.slice(0, 7).reduce((n, d) => n + (d.requests || 0), 0)))}</h3>
+      <p>Student requests to Kelvin. Opened content and saved reflections below show where to look next; they are not measures of mastery.</p></section>
+    ${lessonComparison(data.cardTrends, 'Which lessons are students opening?')}
+    <div class="chart-grid">${chart('Student requests by day', data.timeline, 'requests', '#247a82')}${activityMix(data.tools)}</div>
+    <div class="chart-grid">${comparison(data.questionTrends, 'Topics students searched')}${comparison(data.misconceptionTrends, 'Misconceptions tagged in reflections')}</div>
+    <details class="more-detail"><summary>More learning context</summary><div class="chart-grid">${chart('Saved reflections by day', data.timeline, 'reflections', '#ba7446')}${comparison(data.topicTrends, 'Topics in saved reflections')}</div></details>
     ${sample ? '' : `<section class="panel"><h2>Class takeaway</h2><p>${escapeHtml(real?.insight?.conclusion || 'No takeaway yet.')}</p>
     ${real?.insight?.suggestion ? `<p><strong>Suggested teaching move:</strong> ${escapeHtml(real.insight.suggestion)} <small>Model-generated from aggregate counts</small></p>` : ''}
     <p class="muted">${real?.insight ? `${real.insight.sourceCount} source calls · ${real.insight.studentCount} students · generated ${escapeHtml(new Date(real.insight.generatedAt).toLocaleString())}` : ''}</p>
@@ -269,10 +307,12 @@ function renderLearning() {
     <section class="panel"><h2>Saved learning</h2>${data?.reflections?.length ? `<div class="record-list">${data.reflections.map(item =>
     `<article class="record"><time>${escapeHtml(new Date(item.at).toLocaleDateString())} · ${escapeHtml(item.courseTitle || '')}</time><p>${escapeHtml(item.statement)}</p><small>Topics: ${escapeHtml((item.topics || []).join(', ') || 'Classification pending')}</small></article>`).join('')}</div>` :
     '<p class="muted">No saved notes yet.</p>'}</section>
-    <section class="panel"><h2>Recent Kelvin activity</h2>${data?.calls?.length ? `<div class="record-list">${data.calls.slice(0,12).map(item =>
+    <div class="chart-grid">${chart('My Kelvin requests · 14 days', data?.timeline || [], 'requests', '#247a82')}
+      ${chart('My saved reflections · 14 days', data?.timeline || [], 'reflections', '#ba7446')}</div>
+    <details class="panel"><summary>Review individual Kelvin requests</summary>${data?.calls?.length ? `<div class="record-list">${data.calls.slice(0,12).map(item =>
       `<div class="record"><time>${escapeHtml(new Date(item.at).toLocaleString())} · ${escapeHtml(item.client)}</time>
       <strong>${escapeHtml(item.tool || 'MCP request')}</strong><p>${escapeHtml(item.arguments?.question || item.arguments?.query || '')}</p>
-      <small>Course version ${escapeHtml(item.courseVersion)}</small></div>`).join('')}</div>` : '<p class="muted">No MCP calls recorded yet.</p>'}</section>
+      <small>Course version ${escapeHtml(item.courseVersion)}</small></div>`).join('')}</div>` : '<p class="muted">No MCP calls recorded yet.</p>'}</details>
     <section class="panel"><h2>Learning summary</h2><p>${escapeHtml(data?.insights?.statement || 'No summary yet.')}</p>
     <p class="muted">${data?.insights?.sourceCount || 0} events used · ${escapeHtml(data?.insights?.modelStatus || 'pending')}</p></section>
     <section class="panel"><h2>Import chat questions</h2><p class="muted">ChatGPT, Claude, or Gemini export. Kelvin imports your prompts.</p>
@@ -316,22 +356,13 @@ async function renderFiles() {
 }
 async function renderAdmin() {
   const params = new URLSearchParams({ q: state.adminQuery, role: state.adminRole, offset: String(state.adminOffset), courseId: state.adminCourseId });
-  const [overview, listing, traffic, analytics] = await Promise.all([api('/api/admin/overview'), api(`/api/admin/accounts?${params}`),
-    api('/api/admin/traffic'), api(`/api/admin/analytics?courseId=${encodeURIComponent(state.adminCourseId)}`)]);
+  const listing = await api(`/api/admin/accounts?${params}`);
   const body = document.querySelector('#workspace-body');
   body.innerHTML = `<div class="section-title"><div><p class="eyebrow">Operator workspace</p><h2>People</h2>
-    <p class="muted">See activity over time, then inspect people in the selected course.</p></div>
+    <p class="muted">Find a student or instructor, then inspect their activity and account.</p></div>
     <label class="library-course-select">People in<select id="people-course"><option value="">All courses</option>${state.courses.map(course =>
       `<option value="${escapeHtml(course.id)}" ${state.adminCourseId === course.id ? 'selected' : ''}>${escapeHtml(course.title)}</option>`).join('')}</select></label></div>
-    <div class="admin-stats"><div><small>Accounts</small><strong>${escapeHtml(state.adminCourseId ? listing.total : overview.accounts)}</strong></div>
-      <div><small>Active students</small><strong>${escapeHtml(analytics.students)}</strong></div>
-      <div><small>MCP calls</small><strong>${escapeHtml(analytics.requests)}</strong></div>
-      <div><small>Saved reflections</small><strong>${escapeHtml(analytics.reflections)}</strong></div>
-      <div><small>Site requests · 24h</small><strong>${escapeHtml(traffic.requests24h)}</strong></div></div>
-    <div class="chart-grid">${chart('MCP requests · 14 days', analytics.timeline, 'requests', '#247a82')}
-      ${chart('Saved reflections · 14 days', analytics.timeline, 'reflections', '#ba7446')}</div>
-    <div class="chart-grid">${rankedBars(analytics.tools, 'Tools used')}${chart('Site traffic · 24 hours', traffic.timeline, 'requests', '#4d7da0')}</div>
-    <div class="admin-layout"><section class="panel admin-directory"><h2>Directory</h2><form id="admin-search">
+    <div class="admin-layout"><section class="panel admin-directory"><h2>Directory <span class="period-label">${escapeHtml(listing.total)} accounts</span></h2><form id="admin-search">
       <label class="search-label">Search people<input name="q" type="search" value="${escapeHtml(state.adminQuery)}" placeholder="Name or PSU email"></label>
       <label class="search-label">Role<select name="role"><option value="">All roles</option>${['student','instructor','researcher','operator'].map(role =>
         `<option value="${role}" ${state.adminRole === role ? 'selected' : ''}>${role}</option>`).join('')}</select></label>
@@ -358,7 +389,8 @@ async function renderAdmin() {
   body.querySelectorAll('[data-account]').forEach(button => button.addEventListener('click', () => {
     if (!button.dataset.account || button.dataset.account === 'null') return;
     state.adminSelected = button.dataset.account; state.adminActivityOffset = 0;
-    renderAdmin().catch(e => showError(e.message));
+    renderAdmin().then(() => { if (window.matchMedia('(max-width: 760px)').matches)
+      document.querySelector('#admin-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }).catch(e => showError(e.message));
   }));
   if (state.adminSelected) await renderAdminDetail();
 }

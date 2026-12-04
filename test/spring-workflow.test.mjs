@@ -12,7 +12,7 @@ test('faculty sees only requests for their course and replacement files become c
   process.env.KELVIN_MCP_DATA_DIR = dir;
   const { registerProfessor, createCourse, enrollStudent, makeSession, addCourseFile, courseFiles, courseFileVersions,
     createCourseFolder, moveCourseFile, moveCourseFolder, courseFolders } = await import('../demo.mjs');
-  const { addRpcEvent, mutateState } = await import('../persistence.mjs');
+  const { addRpcEvent, addStoredUsage, mutateState } = await import('../persistence.mjs');
   const faculty = await registerProfessor({ email: 'spring-faculty@psu.edu', name: 'Spring Faculty', password: 'test-password' });
   const other = await registerProfessor({ email: 'other-faculty@psu.edu', name: 'Other Faculty', password: 'test-password' });
   const operator = await registerProfessor({ email: 'operator@psu.edu', name: 'Operator', password: 'test-password' });
@@ -42,6 +42,10 @@ test('faculty sees only requests for their course and replacement files become c
   await addRpcEvent({ id: '11111111-1111-4111-8111-111111111111', at: new Date().toISOString(),
     accountId: student.id, studentId: student.id, role: 'student', courseId: course.id,
     tool: 'search_course', arguments: { query: 'enthalpy' }, client: 'claude', status: 200 });
+  await addStoredUsage({ at: new Date().toISOString(), studentId: student.id, courseId: course.id,
+    tool: 'get_card', cardId: 'topic:m1-01-course-introduction' });
+  await addStoredUsage({ at: new Date(Date.now() - 8 * 86400000).toISOString(), studentId: student.id, courseId: course.id,
+    tool: 'get_card', cardId: 'topic:m1-01-course-introduction' });
   const sessions = {
     faculty: (await makeSession(faculty)).token,
     other: (await makeSession(other)).token,
@@ -93,6 +97,12 @@ test('faculty sees only requests for their course and replacement files become c
     const allActivity = await overall.json();
     assert.equal(allActivity.timeline.length, 14);
     assert.equal(allActivity.requests, 1);
+    assert.deepEqual(allActivity.lessonTrends.filter(item => item.id === `${course.id}:topic:m1-01-course-introduction`)
+      .map(({ recent, previous }) => ({ recent, previous })), [{ recent: 1, previous: 1 }]);
+    const studentActivity = await fetch(`${base}/api/student`,
+      { headers: { authorization: `Bearer ${sessions.student}` } }).then(reply => reply.json());
+    assert.equal(studentActivity.timeline.length, 14);
+    assert.equal(studentActivity.timeline.at(-1).requests, 1);
     const coursePeople = await fetch(`${base}/api/admin/accounts?courseId=${course.id}`,
       { headers: { authorization: `Bearer ${sessions.operator}` } }).then(reply => reply.json());
     assert.ok(coursePeople.accounts.some(account => account.id === student.id));

@@ -309,7 +309,8 @@ export async function courseAnalytics(courseId, minimumStudents = 5) {
         entry[age < 7 ? 'recentStudents' : 'previousStudents'].add(event.studentId); values.set(id, entry);
       }
     }
-    return [...values.values()].filter(v => v.recentStudents.size >= minimumStudents && v.previousStudents.size >= minimumStudents)
+    return [...values.values()].filter(v => minimumStudents === 1 ? v.recent + v.previous > 0 :
+      v.recentStudents.size >= minimumStudents && v.previousStudents.size >= minimumStudents)
       .map(({ id, recent, previous }) => ({ id, recent, previous }))
       .sort((a, b) => b.recent - a.recent || b.previous - a.previous).slice(0, 8);
   };
