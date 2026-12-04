@@ -19,12 +19,12 @@ import { contentForCourse, courseRevisions, courseSchedule, saveCourseSchedule,
 import { recordMcpCall, dreamCourse, courseInsights, studentInsights, importChatExport, studentImports, mcpCallEvents, courseRequestFeed } from './learning-data.mjs';
 import { askKelvin } from './ask-kelvin.mjs';
 import { studioState, saveStudioDraft, publishStudio, adoptTemplate, restoreStudioItem } from './studio.mjs';
-import { adminOverview, adminAccounts, adminAccount, adminActivity, adminUpdateAccount, adminNoteEvidence, adminAudit, adminTraffic } from './admin-data.mjs';
+import { adminOverview, adminAnalytics, adminAccounts, adminAccount, adminActivity, adminUpdateAccount, adminNoteEvidence, adminAudit, adminTraffic } from './admin-data.mjs';
 import { scenarios, runScenario, scenarioRuns, reviewScenario } from './pedagogy-lab.mjs';
 import { accountById, completeLogin, createOAuthProvider, loginPage } from './oauth.mjs';
 import { professors, studentForEmail, switchStudentProfessor, registerProfessor, signInProfessor, makeSession, sessionAccount, revokeSession,
   courses, courseById, createCourse, courseFiles, courseFolders, createCourseFolder, moveCourseFolder, moveCourseFile,
-  courseFileVersions, fileMetadata, addCourseFile, recordUsage,
+  courseFileVersions, courseFileSource, fileMetadata, addCourseFile, editCourseFileText, recordUsage,
   studentSummary, courseAnalytics } from './demo.mjs';
 
 const { cards, skills } = loadContent();
@@ -38,6 +38,7 @@ const landingHtml = readFileSync(new URL('./landing/index.html', import.meta.url
 const landingCss = readFileSync(new URL('./landing/style.css', import.meta.url));
 const dashboardHtml = readFileSync(new URL('./dashboard/index.html', import.meta.url));
 const dashboardJs = readFileSync(new URL('./dashboard/app.js', import.meta.url));
+const dashboardLibraryJs = readFileSync(new URL('./dashboard/library.js', import.meta.url));
 const dashboardCss = readFileSync(new URL('./dashboard/style.css', import.meta.url));
 const oauth = createOAuthProvider(resourceUrl, origin, [accountResourceUrl, dashboardResourceUrl]);
 const result = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
@@ -226,6 +227,7 @@ app.get('/ready', async (_req, res) => {
 });
 app.get('/dashboard', (_req, res) => res.type('html').send(dashboardHtml));
 app.get('/dashboard/app.js', (_req, res) => res.type('js').send(dashboardJs));
+app.get('/dashboard/library.js', (_req, res) => res.type('js').send(dashboardLibraryJs));
 app.get('/dashboard/style.css', (_req, res) => res.type('css').send(dashboardCss));
 app.get('/api/professors', async (_req, res) => res.json(await professors()));
 app.get('/api/public-content', async (_req, res) => {
@@ -271,9 +273,13 @@ function operatorOnly(req, res, next) {
 }
 const pageNumber = value => Math.max(0, Math.min(100000, Number.parseInt(value, 10) || 0));
 app.get('/api/admin/overview', demoAccount, operatorOnly, async (_req, res) => res.json(await adminOverview()));
+app.get('/api/admin/analytics', demoAccount, operatorOnly, async (req, res) => {
+  try { return res.json(await adminAnalytics(String(req.query.courseId || ''))); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
 app.get('/api/admin/traffic', demoAccount, operatorOnly, (_req, res) => res.json(adminTraffic()));
 app.get('/api/admin/accounts', demoAccount, operatorOnly, async (req, res) =>
-  res.json(await adminAccounts(req.query.q, req.query.role, pageNumber(req.query.offset))));
+  res.json(await adminAccounts(req.query.q, req.query.role, pageNumber(req.query.offset), 50, String(req.query.courseId || ''))));
 app.get('/api/admin/accounts/:id', demoAccount, operatorOnly, async (req, res) => {
   const data = await adminAccount(req.params.id);
   return data ? res.json(data) : res.status(404).json({ error: 'Account unavailable' });
@@ -397,9 +403,37 @@ app.get('/api/courses/:courseId/skills/:skillId', demoAccount, requireCourse, as
   return skill ? res.json({ id: req.params.skillId, title: req.params.skillId.replaceAll('-', ' '), kind: 'skill',
     description: skill.description, content: skill.body }) : res.status(404).json({ error: 'Skill unavailable' });
 });
+app.get('/api/courses/:courseId/content/:kind/:itemId/source', demoAccount, requireCourse, async (req, res) => {
+  if (!(req.demoAccount.role === 'operator' || req.demoAccount.role === 'instructor' &&
+      (req.course.professorId === req.demoAccount.id || req.course.id === 'demo-me300'))) return res.sendStatus(403);
+  const content = await contentForCourse(req.course.id);
+  const item = req.params.kind === 'skill' ? content.skills.get(req.params.itemId) :
+    req.params.kind === 'card' ? content.cards.get(req.params.itemId) : null;
+  const path = item?.sourcePath;
+  if (!path?.startsWith('agent/') || !/^[\w/.-]+\.md$/.test(path) || path.split('/').includes('..'))
+    return res.status(404).json({ error: 'No repository source file for this item' });
+  const references = Array.isArray(item.sources) ? item.sources.map(source => source.path).filter(Boolean) : [];
+  res.set('Cache-Control', 'no-store');
+  return res.json({ path, source: readFileSync(new URL(`./${path}`, import.meta.url), 'utf8'), references });
+});
 app.get('/api/courses/:courseId/files/:fileId', demoAccount, requireCourse, async (req, res) => {
   const file = (await courseFiles(req.course.id)).find(f => f.id === req.params.fileId);
   return file ? res.json({ ...fileMetadata(file), content: file.text }) : res.status(404).json({ error: 'File unavailable' });
+});
+app.get('/api/courses/:courseId/files/:fileId/source', demoAccount, requireCourse, async (req, res) => {
+  if (!(req.demoAccount.role === 'operator' || req.demoAccount.role === 'instructor' && req.course.professorId === req.demoAccount.id))
+    return res.sendStatus(403);
+  const file = (await courseFiles(req.course.id)).find(item => item.id === req.params.fileId);
+  if (!file) return res.status(404).json({ error: 'File unavailable' });
+  res.set('Cache-Control', 'no-store');
+  const base64 = await courseFileSource(file);
+  return res.json({ name: file.name, mimeType: file.mimeType, base64,
+    sourcePath: file.sourcePath || null, available: Boolean(base64 || file.sourcePath) });
+});
+app.put('/api/courses/:courseId/files/:fileId/text', demoAccount, requireCourse, async (req, res) => {
+  if (!['operator','instructor'].includes(req.demoAccount.role)) return res.sendStatus(403);
+  try { return res.json(await editCourseFileText(req.demoAccount.id, req.course.id, req.params.fileId, req.body?.text)); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
 });
 app.get('/api/courses/:courseId/files/:fileId/versions', demoAccount, requireCourse, async (req, res) => {
   if (!['instructor','operator'].includes(req.demoAccount.role)) return res.status(403).json({ error: 'Instructor account required' });
@@ -429,7 +463,7 @@ app.put('/api/courses/:courseId/files/:fileId/move', demoAccount, requireCourse,
   catch (e) { return res.status(400).json({ error: e.message }); }
 });
 app.get('/api/courses/:courseId/analytics', demoAccount, requireCourse, async (req, res) =>
-  ['instructor','operator','researcher'].includes(req.demoAccount.role) ? res.json({ ...await courseAnalytics(req.course.id),
+  ['instructor','operator','researcher'].includes(req.demoAccount.role) ? res.json({ ...await courseAnalytics(req.course.id, req.demoAccount.role === 'researcher' ? 5 : 1),
     insight: await courseInsights(req.course.id) }) : res.status(403).json({ error: 'Professor account required' }));
 app.get('/api/courses/:courseId/revisions', demoAccount, requireCourse, async (req, res) =>
   ['instructor','operator'].includes(req.demoAccount.role) ? res.json(await courseRevisions(req.course.id)) : res.status(403).json({ error: 'Instructor account required' }));

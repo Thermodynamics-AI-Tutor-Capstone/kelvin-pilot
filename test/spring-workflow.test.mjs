@@ -18,6 +18,7 @@ test('faculty sees only requests for their course and replacement files become c
   const operator = await registerProfessor({ email: 'operator@psu.edu', name: 'Operator', password: 'test-password' });
   await mutateState('accounts.json', [], accounts => { accounts.find(a => a.id === operator.id).role = 'operator'; });
   const course = await createCourse(faculty.id, { code: 'ME 300', title: 'Spring section' });
+  assert.equal((await (await import('../demo.mjs')).courses()).filter(item => item.professorId === other.id).length, 0);
   const student = await enrollStudent('spring-student@psu.edu', course.id);
   const old = await addCourseFile(faculty.id, course.id, 'Week 1.txt', 'text/plain', Buffer.from('First lesson material.').toString('base64'));
   const current = await addCourseFile(faculty.id, course.id, 'Week 1.txt', 'text/plain', Buffer.from('Updated lesson material.').toString('base64'));
@@ -67,6 +68,35 @@ test('faculty sees only requests for their course and replacement files become c
       headers: { authorization: `Bearer ${sessions.student}`, 'content-type': 'application/json' },
       body: JSON.stringify({ name: 'Private' }) });
     assert.equal(forbiddenFolder.status, 403);
+    const source = await fetch(`${base}/api/courses/${course.id}/files/${current.id}/source`,
+      { headers: { authorization: `Bearer ${sessions.faculty}` } });
+    assert.equal(source.status, 200);
+    assert.match(Buffer.from((await source.json()).base64, 'base64').toString(), /Updated lesson material/);
+    assert.equal((await fetch(`${base}/api/courses/${course.id}/files/${current.id}/source`,
+      { headers: { authorization: `Bearer ${sessions.student}` } })).status, 403);
+    const edited = await fetch(`${base}/api/courses/${course.id}/files/${current.id}/text`, { method: 'PUT',
+      headers: { authorization: `Bearer ${sessions.faculty}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Instructor edited text for the student.' }) });
+    assert.equal(edited.status, 200);
+    assert.equal((await fetch(`${base}/api/courses/${course.id}/files/${current.id}`,
+      { headers: { authorization: `Bearer ${sessions.student}` } }).then(reply => reply.json())).content,
+    'Instructor edited text for the student.');
+    const unchangedOriginal = await fetch(`${base}/api/courses/${course.id}/files/${current.id}/source`,
+      { headers: { authorization: `Bearer ${sessions.faculty}` } }).then(reply => reply.json());
+    assert.match(Buffer.from(unchangedOriginal.base64, 'base64').toString(), /Updated lesson material/);
+    const cardSource = await fetch(`${base}/api/courses/${course.id}/content/card/${encodeURIComponent('topic:m1-01-course-introduction')}/source`,
+      { headers: { authorization: `Bearer ${sessions.faculty}` } });
+    assert.equal(cardSource.status, 200);
+    assert.match((await cardSource.json()).source, /Course Introduction/);
+    const overall = await fetch(`${base}/api/admin/analytics`, { headers: { authorization: `Bearer ${sessions.operator}` } });
+    assert.equal(overall.status, 200);
+    const allActivity = await overall.json();
+    assert.equal(allActivity.timeline.length, 14);
+    assert.equal(allActivity.requests, 1);
+    const coursePeople = await fetch(`${base}/api/admin/accounts?courseId=${course.id}`,
+      { headers: { authorization: `Bearer ${sessions.operator}` } }).then(reply => reply.json());
+    assert.ok(coursePeople.accounts.some(account => account.id === student.id));
+    assert.ok(!coursePeople.accounts.some(account => account.id === other.id));
     const unverifiedSignup = await fetch(`${base}/api/professor-register`, { method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'stranger@psu.edu', name: 'Stranger', password: 'test-password' }) });

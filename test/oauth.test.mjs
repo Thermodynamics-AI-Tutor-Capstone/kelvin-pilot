@@ -37,6 +37,8 @@ test('professors own courses and files; students choose and switch professors th
     const firstToken = first.body.token;
     const second = await api('/api/professor-register', 'POST', { email: 'teacher2@psu.edu', name: 'Professor Two', password: 'long-demo-password-2' });
     assert.equal(second.status, 200);
+    const secondCourse = await api('/api/courses', 'POST', { code: 'ME 302', title: 'Second professor section' }, second.body.token);
+    assert.equal(secondCourse.status, 201);
     const course = await api('/api/courses', 'POST', { code: 'ME 301', title: 'Applied Thermodynamics' }, firstToken);
     assert.equal(course.status, 201);
     const courseId = course.body.id;
@@ -114,10 +116,10 @@ test('professors own courses and files; students choose and switch professors th
     const available = await client.callTool({ name: 'list_professors', arguments: {} });
     assert.ok(JSON.parse(available.content[0].text).some(item => item.id === second.body.account.id));
     const switched = await client.callTool({ name: 'switch_professor', arguments: { professor_id: second.body.account.id } });
-    assert.equal(JSON.parse(switched.content[0].text).course.id, `course-${second.body.account.id}`);
+    assert.equal(JSON.parse(switched.content[0].text).course.id, secondCourse.body.id);
     const afterSwitch = await client.callTool({ name: 'my_account', arguments: {} });
-    assert.equal(JSON.parse(afterSwitch.content[0].text).courseId, `course-${second.body.account.id}`);
-    assert.equal((await api('/api/student', 'GET', null, student.body.token)).body.course.id, `course-${second.body.account.id}`);
+    assert.equal(JSON.parse(afterSwitch.content[0].text).courseId, secondCourse.body.id);
+    assert.equal((await api('/api/student', 'GET', null, student.body.token)).body.course.id, secondCourse.body.id);
     const hiddenFile = await client.callTool({ name: 'get_course_file', arguments: { id: uploaded.body.id } });
     assert.equal(hiddenFile.isError, true);
     const back = await client.callTool({ name: 'switch_professor', arguments: { professor_id: first.body.account.id, course_id: courseId } });
@@ -141,7 +143,8 @@ test('professors own courses and files; students choose and switch professors th
     assert.equal(own.body.reflections.length, 1);
     const analytics = await api(`/api/courses/${courseId}/analytics`, 'GET', null, firstToken);
     assert.equal(analytics.status, 200);
-    assert.equal(analytics.body.suppressed, true);
+    assert.equal(analytics.body.suppressed, false);
+    assert.equal(analytics.body.students, 1);
     assert.ok(!JSON.stringify(analytics.body).includes('learner@psu.edu'));
     assert.ok(!JSON.stringify(analytics.body).includes('I practiced entropy'));
     const accountsPath = join(dir, 'accounts.json');
@@ -152,11 +155,11 @@ test('professors own courses and files; students choose and switch professors th
     assert.ok((await api('/api/professors')).body.some(item => item.id === first.body.account.id));
     const operatorLogin = await api('/api/professor-session', 'POST', { email: 'teacher1@psu.edu', password: 'long-demo-password-1' });
     assert.equal(operatorLogin.body.account.role, 'operator');
-    assert.ok((await api('/api/courses', 'GET', null, operatorLogin.body.token)).body.some(item => item.id === 'course-' + second.body.account.id));
+    assert.ok((await api('/api/courses', 'GET', null, operatorLogin.body.token)).body.some(item => item.id === secondCourse.body.id));
     const demoLogin = await api('/api/professor-session', 'POST', { email: 'teacher2@psu.edu', password: 'long-demo-password-2' });
     assert.equal(demoLogin.body.account.demoProfessor, true);
     assert.equal((await api('/api/courses', 'POST', { code: 'ME 302', title: 'Another course' }, demoLogin.body.token)).status, 403);
-    assert.equal((await api(`/api/courses/course-${second.body.account.id}/files`, 'POST',
+    assert.equal((await api(`/api/courses/${secondCourse.body.id}/files`, 'POST',
       { name: 'Notes.txt', mimeType: 'text/plain', base64: Buffer.from('sample').toString('base64') }, demoLogin.body.token)).status, 403);
     assert.equal((await api('/api/dashboard-data', 'GET', null, firstToken)).status, 404);
   } finally { child.kill(); rmSync(dir, { recursive: true, force: true }); }
