@@ -10,7 +10,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 test('faculty sees only requests for their course and replacement files become current', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kelvin-spring-'));
   process.env.KELVIN_MCP_DATA_DIR = dir;
-  const { registerProfessor, createCourse, enrollStudent, makeSession, addCourseFile, courseFiles, courseFileVersions } = await import('../demo.mjs');
+  const { registerProfessor, createCourse, enrollStudent, makeSession, addCourseFile, courseFiles, courseFileVersions,
+    createCourseFolder, moveCourseFile, moveCourseFolder, courseFolders } = await import('../demo.mjs');
   const { addRpcEvent, mutateState } = await import('../persistence.mjs');
   const faculty = await registerProfessor({ email: 'spring-faculty@psu.edu', name: 'Spring Faculty', password: 'test-password' });
   const other = await registerProfessor({ email: 'other-faculty@psu.edu', name: 'Other Faculty', password: 'test-password' });
@@ -24,6 +25,19 @@ test('faculty sees only requests for their course and replacement files become c
   assert.equal((await courseFiles(course.id))[0].text, 'Updated lesson material.');
   assert.equal((await courseFileVersions(course.id, current.name)).length, 2);
   assert.notEqual(current.id, old.id);
+  await createCourseFolder(faculty.id, course.id, '', 'Week 1');
+  await createCourseFolder(faculty.id, course.id, '', 'Unit A');
+  await moveCourseFile(faculty.id, course.id, current.id, 'Week 1');
+  assert.equal((await courseFiles(course.id))[0].folder, 'Week 1');
+  assert.equal((await courseFileVersions(course.id, 'Week 1.txt', 'Week 1')).length, 2);
+  await moveCourseFolder(faculty.id, course.id, 'Week 1', 'Unit A');
+  assert.ok((await courseFolders(course.id)).includes('Unit A/Week 1'));
+  assert.equal((await courseFiles(course.id))[0].folder, 'Unit A/Week 1');
+  const separate = await addCourseFile(faculty.id, course.id, 'Week 1.txt', 'text/plain',
+    Buffer.from('A separate file in the course root.').toString('base64'));
+  assert.equal(separate.version, 1);
+  assert.equal((await courseFiles(course.id)).length, 2);
+  await assert.rejects(() => moveCourseFile(other.id, course.id, current.id, ''), /unavailable/);
   await addRpcEvent({ id: '11111111-1111-4111-8111-111111111111', at: new Date().toISOString(),
     accountId: student.id, studentId: student.id, role: 'student', courseId: course.id,
     tool: 'search_course', arguments: { query: 'enthalpy' }, client: 'claude', status: 200 });
@@ -44,6 +58,15 @@ test('faculty sees only requests for their course and replacement files become c
       await delay(100);
     }
     assert.equal(running, true, 'local server started');
+    const studentCourse = await fetch(`${base}/api/courses/${course.id}`, { headers: { authorization: `Bearer ${sessions.student}` } });
+    assert.equal(studentCourse.status, 200);
+    const studentContent = await studentCourse.json();
+    assert.ok(studentContent.folders.includes('Unit A/Week 1'));
+    assert.ok(studentContent.files.some(file => file.folder === 'Unit A/Week 1'));
+    const forbiddenFolder = await fetch(`${base}/api/courses/${course.id}/folders`, { method: 'POST',
+      headers: { authorization: `Bearer ${sessions.student}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Private' }) });
+    assert.equal(forbiddenFolder.status, 403);
     const unverifiedSignup = await fetch(`${base}/api/professor-register`, { method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'stranger@psu.edu', name: 'Stranger', password: 'test-password' }) });

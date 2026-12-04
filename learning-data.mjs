@@ -28,8 +28,10 @@ export async function recordMcpCall({ requestId, user, body, userAgent, status, 
 export async function mcpCallEvents(courseId, studentId) {
   return storedRpcEvents(courseId, studentId);
 }
-export async function courseRequestFeed(courseId, offset = 0, limit = 25) {
-  const events = (await mcpCallEvents(courseId)).filter(event => event.role === 'student' && event.tool).reverse();
+export async function courseRequestFeed(courseId, offset = 0, limit = 8, query = '') {
+  const needle = String(query || '').trim().toLowerCase().slice(0, 120);
+  const events = (await mcpCallEvents(courseId)).filter(event => event.role === 'student' && event.tool &&
+    (!needle || `${event.studentId || ''} ${event.tool} ${event.client || ''} ${JSON.stringify(event.arguments || {})}`.toLowerCase().includes(needle))).reverse();
   return { total: events.length, offset, rows: events.slice(offset, offset + limit).map(event => ({
     id: event.id, at: event.at, studentId: event.studentId, tool: event.tool,
     arguments: event.arguments || {}, client: event.client, status: event.status,

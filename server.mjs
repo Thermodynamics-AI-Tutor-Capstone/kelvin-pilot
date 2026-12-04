@@ -23,7 +23,8 @@ import { adminOverview, adminAccounts, adminAccount, adminActivity, adminUpdateA
 import { scenarios, runScenario, scenarioRuns, reviewScenario } from './pedagogy-lab.mjs';
 import { accountById, completeLogin, createOAuthProvider, loginPage } from './oauth.mjs';
 import { professors, studentForEmail, switchStudentProfessor, registerProfessor, signInProfessor, makeSession, sessionAccount, revokeSession,
-  courses, courseById, createCourse, courseFiles, courseFileVersions, fileMetadata, addCourseFile, recordUsage,
+  courses, courseById, createCourse, courseFiles, courseFolders, createCourseFolder, moveCourseFolder, moveCourseFile,
+  courseFileVersions, fileMetadata, addCourseFile, recordUsage,
   studentSummary, courseAnalytics } from './demo.mjs';
 
 const { cards, skills } = loadContent();
@@ -347,7 +348,7 @@ app.get('/api/courses/:courseId', demoAccount, requireCourse, async (req, res) =
   return res.json({ course: req.course, version: content.version, studio: await studioState(req.course.id), schedule: await courseSchedule(req.course.id),
     position: coursePosition(await courseSchedule(req.course.id)), cards: [...content.cards.values()].map(metadata),
     skills: [...content.skills].map(([name, skill]) => ({ id: name, name, description: skill.description })),
-    files: (await courseFiles(req.course.id)).map(fileMetadata) });
+    files: (await courseFiles(req.course.id)).map(fileMetadata), folders: await courseFolders(req.course.id) });
 });
 app.get('/api/courses/:courseId/studio', demoAccount, requireCourse, async (req, res) => {
   if (!['instructor','operator'].includes(req.demoAccount.role)) return res.sendStatus(403);
@@ -403,13 +404,28 @@ app.get('/api/courses/:courseId/files/:fileId', demoAccount, requireCourse, asyn
 app.get('/api/courses/:courseId/files/:fileId/versions', demoAccount, requireCourse, async (req, res) => {
   if (!['instructor','operator'].includes(req.demoAccount.role)) return res.status(403).json({ error: 'Instructor account required' });
   const current = (await courseFiles(req.course.id)).find(f => f.id === req.params.fileId);
-  return current ? res.json((await courseFileVersions(req.course.id, current.name)).map(fileMetadata)) :
+  return current ? res.json((await courseFileVersions(req.course.id, current.name, current.folder || '')).map(fileMetadata)) :
     res.status(404).json({ error: 'File unavailable' });
 });
 app.post('/api/courses/:courseId/files', demoAccount, requireCourse, async (req, res) => {
   if (!['instructor','operator'].includes(req.demoAccount.role)) return res.status(403).json({ error: 'Instructor or operator account required' });
   if (req.demoAccount.demoProfessor) return res.status(403).json({ error: 'This sample professor account is read-only' });
-  try { return res.status(201).json(await addCourseFile(req.demoAccount.id, req.course.id, req.body?.name, req.body?.mimeType, req.body?.base64)); }
+  try { return res.status(201).json(await addCourseFile(req.demoAccount.id, req.course.id, req.body?.name, req.body?.mimeType, req.body?.base64, req.body?.folder)); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
+app.post('/api/courses/:courseId/folders', demoAccount, requireCourse, async (req, res) => {
+  if (!['instructor','operator'].includes(req.demoAccount.role) || req.demoAccount.demoProfessor) return res.sendStatus(403);
+  try { return res.status(201).json(await createCourseFolder(req.demoAccount.id, req.course.id, req.body?.parent, req.body?.name)); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
+app.put('/api/courses/:courseId/folders/move', demoAccount, requireCourse, async (req, res) => {
+  if (!['instructor','operator'].includes(req.demoAccount.role) || req.demoAccount.demoProfessor) return res.sendStatus(403);
+  try { return res.json(await moveCourseFolder(req.demoAccount.id, req.course.id, req.body?.from, req.body?.parent)); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
+app.put('/api/courses/:courseId/files/:fileId/move', demoAccount, requireCourse, async (req, res) => {
+  if (!['instructor','operator'].includes(req.demoAccount.role) || req.demoAccount.demoProfessor) return res.sendStatus(403);
+  try { return res.json(await moveCourseFile(req.demoAccount.id, req.course.id, req.params.fileId, req.body?.folder)); }
   catch (e) { return res.status(400).json({ error: e.message }); }
 });
 app.get('/api/courses/:courseId/analytics', demoAccount, requireCourse, async (req, res) =>
@@ -452,9 +468,9 @@ app.get('/api/courses/:courseId/requests', demoAccount, requireCourse, async (re
   if (!['instructor','operator'].includes(req.demoAccount.role) ||
       (req.demoAccount.role === 'instructor' && req.course.professorId !== req.demoAccount.id))
     return res.status(403).json({ error: 'Course owner access required' });
-  const limit = req.query.export === '1' ? 5000 : 25;
+  const limit = req.query.export === '1' ? 5000 : 8;
   res.set('Cache-Control', 'no-store');
-  return res.json(await courseRequestFeed(req.course.id, pageNumber(req.query.offset), limit));
+  return res.json(await courseRequestFeed(req.course.id, pageNumber(req.query.offset), limit, req.query.export === '1' ? '' : req.query.q));
 });
 app.use(mcpAuthRouter({ provider: oauth, issuerUrl: new URL(origin), resourceServerUrl: resourceUrl,
   scopesSupported: ['mcp:tools'], resourceName: 'Kelvin: Penn State ME 300 Engineering Thermodynamics learning account' }));

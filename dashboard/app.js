@@ -4,7 +4,8 @@ const identity = document.querySelector('#identity');
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const state = { token: sessionStorage.getItem('kelvin-demo-token'), account: null, courses: [], courseId: null,
   detail: null, analytics: null, student: null, tab: 'activity', category: 'topic', query: '', selected: null, preview: false,
-  adminSelected: null, adminQuery: '', adminRole: '', adminOffset: 0, adminActivityOffset: 0, studioSelected: null };
+  adminSelected: null, adminQuery: '', adminRole: '', adminOffset: 0, adminActivityOffset: 0, studioSelected: null,
+  folder: '', libraryQuery: '', librarySelected: null, requestQuery: '', requestOffset: 0 };
 const demoAnalytics = () => {
   const now = new Date(); now.setUTCHours(0, 0, 0, 0);
   const requests = [18, 24, 21, 34, 38, 29, 26, 43, 51, 47, 58, 54, 67, 63];
@@ -87,7 +88,7 @@ async function loadCourse() {
   state.detail = await api(`/api/courses/${id}`);
   state.analytics = ['instructor','operator'].includes(state.account.role) ? await api(`/api/courses/${id}/analytics`) : null;
   state.preview = false;
-  state.selected = null; renderWorkspace();
+  state.selected = null; state.folder = ''; state.librarySelected = null; renderWorkspace();
 }
 function renderWorkspace() {
   const professor = state.account.role !== 'student';
@@ -97,13 +98,11 @@ function renderWorkspace() {
   const role = state.account.role;
   const groups = role === 'student' ? [
     { label: 'My learning', tabs: [['learning', 'My learning']] },
-    { label: 'Materials', tabs: [['content', 'Course materials']] }
+    { label: 'Library', tabs: [['content', 'Course library']] }
   ] : [
     { label: 'Overview', tabs: [['activity', 'Overview']] },
-    { label: 'Materials', tabs: role === 'sample' || role === 'researcher' ? [['content', 'Browse materials']] :
-      [['upload', 'Upload files'], ['content', 'Browse materials'], ['manage', 'Schedule & history']] },
-    ...(role === 'sample' ? [] : [{ label: 'Teaching', tabs: role === 'researcher' ? [['lab', 'Pedagogy tests']] :
-      [['studio', 'Content & skills'], ['lab', 'Pedagogy tests'], ...(role === 'operator' ? [['template', 'Shared template']] : [])] }]),
+    { label: 'Library', tabs: role === 'sample' || role === 'researcher' ? [['content', 'Browse course']] :
+      [['files', 'Course files'], ['studio', 'Lessons & teaching rules'], [role === 'operator' ? 'template' : 'shared', 'Shared template']] },
     ...(role === 'operator' ? [{ label: 'People', tabs: [['admin', 'People & activity']] }] : [])
   ];
   const currentGroup = groups.find(group => group.tabs.some(([id]) => id === state.tab)) || groups[0];
@@ -122,11 +121,10 @@ function renderWorkspace() {
   if (state.tab === 'activity') renderActivity();
   if (state.tab === 'learning') renderLearning();
   if (state.tab === 'content') renderContent();
-  if (state.tab === 'upload') renderUpload();
-  if (state.tab === 'manage') renderManage();
+  if (state.tab === 'files') renderFiles();
+  if (state.tab === 'shared') renderSharedTemplate().catch(e => showError(e.message));
   if (state.tab === 'studio') renderStudio().catch(e => showError(e.message));
   if (state.tab === 'template') renderTemplate().catch(e => showError(e.message));
-  if (state.tab === 'lab') renderLab().catch(e => showError(e.message));
   if (state.tab === 'admin') renderAdmin().catch(e => showError(e.message));
 }
 function showError(message) { const body = document.querySelector('#workspace-body'); if (body) body.innerHTML = `<p class="error">${escapeHtml(message)}</p>`; }
@@ -190,18 +188,31 @@ function renderActivity() {
 async function renderCourseRequests() {
   const courseId = state.courseId;
   const body = document.querySelector('#workspace-body');
-  body.insertAdjacentHTML('beforeend', `<section class="panel request-panel"><div class="section-title"><div><h2>Student requests to Kelvin</h2>
-    <p class="muted">MCP tool calls from this course. Kelvin records the request and status, but not the chat app's full conversation or tool response. Export includes up to 5,000 recent requests.</p></div>
-    <button id="export-requests" class="button secondary" type="button">Export requests</button></div><div id="request-feed">Loading requests…</div></section>`);
-  const data = await api(`/api/courses/${encodeURIComponent(courseId)}/requests`);
-  if (state.courseId !== courseId || !document.querySelector('#request-feed')) return;
-  document.querySelector('#request-feed').innerHTML = data.rows.length ? `<div class="request-list">${data.rows.map(row => {
-    const detail = row.arguments?.question || row.arguments?.query || row.arguments?.id || row.arguments?.name || '';
-    return `<article class="request-row"><div><time>${escapeHtml(new Date(row.at).toLocaleString())}</time><strong>${escapeHtml(row.tool)}</strong>
-      <span>${escapeHtml(row.client || 'Unknown app')} · ${escapeHtml(row.studentId || 'Student account')} · ${escapeHtml(row.status)}</span></div>
-      ${detail ? `<p>${escapeHtml(detail)}</p>` : ''}</article>`;
-  }).join('')}</div><p class="muted">Showing ${data.rows.length} of ${data.total} recent requests.</p>` :
-    '<p class="muted">No student MCP requests have reached this course yet.</p>';
+  body.insertAdjacentHTML('beforeend', `<section class="panel request-panel"><div class="section-title"><div><h2>Student requests</h2>
+    <p class="muted">Search tool calls for this course. Open a row for details; Kelvin does not store full AI chats or tool responses.</p></div>
+    <button id="export-requests" class="button secondary" type="button">Export CSV</button></div>
+    <div class="request-tools"><input id="request-search" type="search" placeholder="Search question, tool, or student" aria-label="Search student requests"><button id="request-clear" type="button">Clear</button></div>
+    <div id="request-feed">Loading requests…</div></section>`);
+  const search = document.querySelector('#request-search'); search.value = state.requestQuery;
+  const load = async () => {
+    const q = state.requestQuery, offset = state.requestOffset;
+    const data = await api(`/api/courses/${encodeURIComponent(courseId)}/requests?offset=${offset}&q=${encodeURIComponent(q)}`);
+    if (state.courseId !== courseId || q !== state.requestQuery || offset !== state.requestOffset || !document.querySelector('#request-feed')) return;
+    document.querySelector('#request-feed').innerHTML = data.rows.length ? `<div class="request-list">${data.rows.map(row => {
+      const detail = row.arguments?.question || row.arguments?.query || row.arguments?.id || row.arguments?.name || '';
+      return `<details class="request-row"><summary><strong>${escapeHtml(row.tool)}</strong><span>${escapeHtml(row.client || 'AI app')}</span><time>${escapeHtml(new Date(row.at).toLocaleString())}</time></summary>
+        <div class="request-detail"><span>${escapeHtml(row.studentId || 'Student account')} · ${escapeHtml(row.status)}</span>
+        ${detail ? `<p>${escapeHtml(detail)}</p>` : ''}</div></details>`;
+    }).join('')}</div><div class="pager"><span>${data.total ? `${data.offset + 1}–${data.offset + data.rows.length} of ${data.total}` : 'No matches'}</span>
+      <span><button class="quiet" id="request-prev" ${offset ? '' : 'disabled'}>Previous</button><button class="quiet" id="request-next" ${offset + data.rows.length < data.total ? '' : 'disabled'}>Next</button></span></div>` :
+      '<p class="muted">No requests match this search.</p>';
+    document.querySelector('#request-prev')?.addEventListener('click', () => { state.requestOffset = Math.max(0, state.requestOffset - 8); load(); });
+    document.querySelector('#request-next')?.addEventListener('click', () => { state.requestOffset += 8; load(); });
+  };
+  await load();
+  let timer;
+  search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { state.requestQuery = search.value; state.requestOffset = 0; load(); }, 180); });
+  document.querySelector('#request-clear').addEventListener('click', () => { search.value = ''; state.requestQuery = ''; state.requestOffset = 0; load(); search.focus(); });
   document.querySelector('#export-requests').addEventListener('click', async event => {
     const button = event.currentTarget; button.disabled = true; button.textContent = 'Preparing export…';
     try {
@@ -214,7 +225,7 @@ async function renderCourseRequests() {
       const link = document.createElement('a'); link.href = url; link.download = `kelvin-requests-${courseId}.csv`;
       document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) { document.querySelector('#request-feed').insertAdjacentHTML('beforeend', `<p class="error">${escapeHtml(e.message)}</p>`); }
-    finally { button.disabled = false; button.textContent = 'Export requests'; }
+    finally { button.disabled = false; button.textContent = 'Export CSV'; }
   });
 }
 function renderLearning() {
@@ -320,70 +331,118 @@ function editSelected() {
     catch (e) { pane.querySelector('#edit-result').textContent = e.message; }
   });
 }
-async function renderManage() {
-  const body = document.querySelector('#workspace-body'), course = state.detail?.course;
-  const readOnly = state.account.role === 'sample' || state.account.demoProfessor ||
-    (state.account.role !== 'operator' && course?.professorId !== state.account.id);
-  body.innerHTML = `<div class="upload-grid"><section class="panel"><h2>Semester position</h2><p class="muted">${escapeHtml(state.detail?.position?.guidance || '')}</p>
-    <p>Current week: ${escapeHtml(state.detail?.position?.week ?? 'not set')} · Module: ${escapeHtml(state.detail?.position?.module || 'full map')}</p>
-    ${readOnly ? '' : `<form id="schedule-form"><label>Term<input name="term" required></label><label>First day of term<input name="startDate" type="date" required></label><button class="button">Save schedule</button></form>`}</section>
-    <section class="panel"><h2>Course versions</h2><p>Current version ${escapeHtml(state.detail?.version || 0)}</p><div id="revision-list">Loading…</div></section></div>
-    ${course?.sourceCourse ? '<section class="panel"><h2>Canvas source inventory</h2><div id="source-list">Loading…</div></section>' : ''}`;
-  const schedule = state.detail?.schedule || {};
-  if (!readOnly) {
-    body.querySelector('[name="term"]').value = schedule.term || '';
-    body.querySelector('[name="startDate"]').value = schedule.startDate || '';
-    body.querySelector('#schedule-form').addEventListener('submit', async event => {
-      event.preventDefault(); try { await api(`/api/courses/${encodeURIComponent(state.courseId)}/schedule`, { method: 'PUT', body: Object.fromEntries(new FormData(event.currentTarget)) }); await loadCourse(); }
-      catch (e) { showError(e.message); }
-    });
-  }
-  if (state.account.role === 'sample') { body.querySelector('#revision-list').textContent = 'Sample view'; return; }
-  try {
-    const revisions = await api(`/api/courses/${encodeURIComponent(state.courseId)}/revisions`);
-    body.querySelector('#revision-list').innerHTML = revisions.length ? revisions.slice(-20).reverse().map(r =>
-      `<div class="record"><strong>v${r.version} · ${escapeHtml(r.itemId)}</strong><p>${escapeHtml(r.reason || 'Edited')}</p><small>${escapeHtml(new Date(r.at).toLocaleString())}</small>
-      ${readOnly || !['card','skill'].includes(r.kind) ? '' : `<button class="button secondary" data-restore="${escapeHtml(r.id)}" data-item="${escapeHtml(r.itemId)}">Restore this version</button>`}</div>`).join('') : '<p>No course edits yet.</p>';
-    body.querySelectorAll('[data-restore]').forEach(button => button.addEventListener('click', async () => {
-      try { await api(`/api/courses/${encodeURIComponent(state.courseId)}/revisions/restore`, { method: 'POST',
-        body: { itemId: button.dataset.item, revisionId: button.dataset.restore,
-          expectedRevision: state.detail.studio?.draftRevision || 0 } }); state.tab = 'studio'; await loadCourse(); }
-      catch (e) { showError(e.message); }
-    }));
-    if (course?.sourceCourse) {
-      const inventory = await api(`/api/courses/${encodeURIComponent(state.courseId)}/source-inventory`);
-      body.querySelector('#source-list').innerHTML = `<p>${inventory.items.length} source files in ${escapeHtml(inventory.repository)}</p>
-        <details><summary>Browse files</summary><ul class="simple-list">${inventory.items.map(f => `<li>${escapeHtml(f.path)}</li>`).join('')}</ul></details>`;
-    }
-  } catch (e) { showError(e.message); }
-}
-function renderUpload() {
+async function renderSharedTemplate() {
+  const data = await api('/api/studio/template');
+  const items = [...data.cards.map(item => ({ ...item, type: 'Lesson' })),
+    ...data.skills.map(item => ({ ...item, type: 'Teaching rule' }))];
   const body = document.querySelector('#workspace-body');
-  if (state.account.role === 'sample' || state.account.demoProfessor ||
-      (state.account.role !== 'operator' && state.detail?.course?.professorId !== state.account.id)) {
-    body.innerHTML = '<section class="panel"><h2>Reference course</h2><p>This course is read-only for your account. Select your own course to add materials.</p></section>'; return; }
-  body.innerHTML = `<div class="section-title"><div><h2>Course materials</h2><p class="muted">Upload a new file each week, or use the same filename to replace the current version.</p></div></div>
-    <div class="upload-grid"><section class="panel"><h2>Upload to ${escapeHtml(state.detail.course.code)}</h2><p class="muted">PDF, TXT, MD, CSV · 2 MB max</p>
-    <form id="upload-form"><label>Choose a file<input name="file" type="file" accept=".pdf,.txt,.md,.csv" required></label><button class="button">Upload file</button></form>
-    <p class="hint">Kelvin stores extracted text and version history in its GB10 database. Original file bytes and images are not retained. Students see the current version when Kelvin next reads this course.</p>
-    <p id="upload-message" class="error" role="status"></p></section>
-    <section class="panel"><h2>Another section?</h2><p class="muted">Keep each instructor's materials separate by creating a course for that section.</p>
-    <details><summary>Create a course</summary><form id="course-form"><label>Course code<input name="code" placeholder="ME 300" maxlength="30" required></label>
-    <label>Course title<input name="title" placeholder="Engineering Thermodynamics" maxlength="120" required></label><button class="button">Create course</button></form></details></section></div>
-    <section class="panel"><h2>Files in this course</h2>${state.detail.files.length ? `<ul class="simple-list">${state.detail.files.map(file => `<li>${escapeHtml(file.name)} <small>v${escapeHtml(file.version)} · ${escapeHtml(new Date(file.createdAt).toLocaleDateString())}</small></li>`).join('')}</ul>` : '<p class="muted">No files uploaded yet.</p>'}</section>`;
-  document.querySelector('#course-form').addEventListener('submit', async event => {
-    event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget));
-    try { const course = await api('/api/courses', { method: 'POST', body: values }); state.courseId = course.id; await loadWorkspace(); }
-    catch (e) { document.querySelector('#upload-message').textContent = e.message; }
+  body.innerHTML = `<div class="section-title"><div><p class="eyebrow">Shared by Kelvin</p><h2>Shared template</h2>
+    <p class="muted">These lessons and teaching rules are the starting point for instructor courses. Your course keeps its own published version.</p></div></div>
+    <section class="panel"><label class="search-label">Find a template item<input id="shared-search" type="search" placeholder="Search lessons and teaching rules"></label>
+    <div class="library-grid" id="shared-items">${items.map(item => `<details class="library-item" data-search="${escapeHtml(`${item.title || item.id} ${item.description || ''} ${item.type}`.toLowerCase())}">
+      <summary><span class="library-icon">${item.type === 'Lesson' ? '▤' : '✦'}</span><span><strong>${escapeHtml(item.title || item.id)}</strong><small>${item.type}</small></span></summary>
+      <p>${escapeHtml(item.description || '')}</p><div class="library-body">${escapeHtml(item.body || '')}</div></details>`).join('')}</div></section>`;
+  body.querySelector('#shared-search').addEventListener('input', event => {
+    const q = event.target.value.trim().toLowerCase();
+    body.querySelectorAll('[data-search]').forEach(item => { item.hidden = !item.dataset.search.includes(q); });
   });
-  document.querySelector('#upload-form').addEventListener('submit', async event => {
-    event.preventDefault(); const file = new FormData(event.currentTarget).get('file');
-    if (!file || file.size > 2_200_000) { document.querySelector('#upload-message').textContent = 'Choose a file under 2 MB.'; return; }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
-    try { await api(`/api/courses/${encodeURIComponent(state.courseId)}/files`, { method: 'POST', body: { name: file.name, mimeType: file.type, base64: btoa(binary) } }); await loadCourse(); }
-    catch (e) { document.querySelector('#upload-message').textContent = e.message; }
+}
+function renderFiles() {
+  const body = document.querySelector('#workspace-body'), detail = state.detail || { files: [], folders: [] };
+  const course = detail.course || {}, folders = detail.folders || [], allFiles = detail.files || [];
+  const editable = ['instructor','operator'].includes(state.account.role) && !state.account.demoProfessor &&
+    (state.account.role === 'operator' || course.professorId === state.account.id) && !course.sourceCourse;
+  const canCreateCourse = ['instructor','operator'].includes(state.account.role) && !state.account.demoProfessor;
+  if (state.folder && !folders.includes(state.folder)) state.folder = '';
+  const q = state.libraryQuery.trim().toLowerCase();
+  const visibleFolders = q ? folders : folders.filter(path => path !== state.folder && path.slice(0, path.lastIndexOf('/')) === state.folder);
+  const visibleFiles = allFiles.filter(file => q ? `${file.name} ${file.folder || ''} ${file.excerpt || ''}`.toLowerCase().includes(q) : (file.folder || '') === state.folder);
+  const shownFolders = q ? visibleFolders.filter(path => path.toLowerCase().includes(q)) : visibleFolders;
+  const options = [`<option value="">Course files</option>`, ...folders.map(path => `<option value="${escapeHtml(path)}">${escapeHtml(path)}</option>`)].join('');
+  const currentName = state.folder ? state.folder.split('/').at(-1) : 'Course files';
+  body.innerHTML = `<div class="section-title"><div><p class="eyebrow">${escapeHtml(course.code || 'Course')} · instructor space</p>
+    <h2>${escapeHtml(currentName)}</h2><p class="muted">Organize weekly materials in folders. Students see the current file versions in their selected course.</p></div>
+    ${editable ? `<div class="library-actions"><button class="button secondary" id="new-folder">New folder</button><button class="button" id="choose-files">Add files</button></div>` : ''}</div>
+    <div class="library-shell"><aside class="panel folder-sidebar"><h2>Folders</h2><button data-folder="" class="folder-link ${state.folder ? '' : 'active'}">▣ &nbsp;Course files</button>
+      ${folders.map(path => `<button data-folder="${escapeHtml(path)}" class="folder-link ${state.folder === path ? 'active' : ''}" style="padding-left:${16 + Math.min(path.split('/').length, 5) * 12}px">▸ &nbsp;${escapeHtml(path.split('/').at(-1))}</button>`).join('')}
+      <div class="sidebar-divider"></div><p class="muted">Shared template</p><button id="open-shared" class="folder-link">◇ &nbsp;Lessons & teaching rules</button>
+      ${canCreateCourse ? `<div class="sidebar-divider"></div><details class="new-course"><summary>+ New course</summary><form id="course-form"><label>Code<input name="code" placeholder="ME 300-02" maxlength="30" required></label>
+        <label>Title<input name="title" placeholder="Engineering Thermodynamics" maxlength="120" required></label><button class="button">Create course</button></form></details>` : ''}</aside>
+    <section class="panel file-browser"><div class="browser-toolbar"><label class="search-label">Search files and folders<input id="library-search" type="search" value="${escapeHtml(state.libraryQuery)}" placeholder="Search this course"></label>
+      <div class="breadcrumbs"><button data-folder="">Course files</button>${state.folder.split('/').filter(Boolean).map((part, i, parts) => `<span>/</span><button data-folder="${escapeHtml(parts.slice(0, i + 1).join('/'))}">${escapeHtml(part)}</button>`).join('')}</div></div>
+      ${editable ? `<div id="file-drop" class="file-drop" tabindex="0">Drop files here to add them to ${escapeHtml(currentName)}, or use Add files</div>` : ''}
+      <p id="library-message" class="error" role="status"></p>
+      <div class="library-grid">${shownFolders.map(path => `<div class="library-item folder-card" draggable="${editable}" data-move-folder="${escapeHtml(path)}"><button data-folder="${escapeHtml(path)}" class="file-main"><span class="library-icon">▣</span><span><strong>${escapeHtml(path.split('/').at(-1))}</strong><small>Folder</small></span></button>
+        ${editable ? `<label class="move-label">Move to<select data-folder-move="${escapeHtml(path)}">${options}</select></label>` : ''}</div>`).join('')}
+      ${visibleFiles.map(file => `<div class="library-item file-card" draggable="${editable && !file.sourcePath}" data-move-file="${escapeHtml(file.id)}"><button class="file-main" data-open-file="${escapeHtml(file.id)}"><span class="library-icon">▤</span><span><strong>${escapeHtml(file.name)}</strong><small>${q ? `${escapeHtml(file.folder || 'Course files')} · ` : ''}v${escapeHtml(file.version)} · ${escapeHtml(new Date(file.createdAt).toLocaleDateString())}</small></span></button>
+        ${editable && !file.sourcePath ? `<label class="move-label">Move to<select data-file-move="${escapeHtml(file.id)}">${options}</select></label>` : ''}</div>`).join('')}
+      ${!shownFolders.length && !visibleFiles.length ? '<p class="muted">No files or folders here yet.</p>' : ''}</div>
+      <div id="file-preview"></div></section></div>
+      ${editable ? '<input id="file-picker" class="visually-hidden" type="file" accept=".pdf,.txt,.md,.csv" multiple>' : ''}`;
+  body.querySelectorAll('[data-folder]').forEach(button => button.addEventListener('click', () => {
+    state.folder = button.dataset.folder; state.libraryQuery = ''; state.librarySelected = null; renderFiles();
+  }));
+  body.querySelector('#open-shared').addEventListener('click', () => { state.tab = state.account.role === 'operator' ? 'template' : 'shared'; renderWorkspace(); });
+  body.querySelector('#course-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    try { const created = await api('/api/courses', { method: 'POST', body: Object.fromEntries(new FormData(event.currentTarget)) });
+      state.courseId = created.id; await loadWorkspace(); }
+    catch (e) { const node = body.querySelector('#library-message'); if (node) node.textContent = e.message; }
   });
+  body.querySelector('#library-search').addEventListener('input', event => {
+    const cursor = event.target.selectionStart; state.libraryQuery = event.target.value; renderFiles();
+    const input = document.querySelector('#library-search'); input.focus(); input.setSelectionRange(cursor, cursor);
+  });
+  body.querySelectorAll('[data-open-file]').forEach(button => button.addEventListener('click', async () => {
+    const data = await api(`/api/courses/${encodeURIComponent(state.courseId)}/files/${encodeURIComponent(button.dataset.openFile)}`);
+    const pane = document.querySelector('#file-preview'); if (!pane) return;
+    pane.innerHTML = `<div class="file-preview-head"><h3>${escapeHtml(data.name)}</h3><span>v${escapeHtml(data.version)}</span></div><pre></pre>`;
+    pane.querySelector('pre').textContent = data.content;
+  }));
+  if (!editable) return;
+  const coursePath = `/api/courses/${encodeURIComponent(state.courseId)}`;
+  const message = text => { const node = document.querySelector('#library-message'); if (node) node.textContent = text; };
+  const refresh = async () => { const folder = state.folder; await loadCourse(); state.folder = folder; renderFiles(); };
+  body.querySelector('#new-folder').addEventListener('click', async () => {
+    const name = window.prompt('Folder name'); if (!name) return;
+    try { await api(`${coursePath}/folders`, { method: 'POST', body: { parent: state.folder, name } }); await refresh(); }
+    catch (e) { message(e.message); }
+  });
+  const upload = async files => {
+    for (const file of files) {
+      if (file.size > 2_200_000) { message(`${file.name}: file must be under 2 MB`); continue; }
+      const bytes = new Uint8Array(await file.arrayBuffer()); let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      try { await api(`${coursePath}/files`, { method: 'POST', body: { name: file.name, mimeType: file.type, base64: btoa(binary), folder: state.folder } }); }
+      catch (e) { message(`${file.name}: ${e.message}`); }
+    }
+    await refresh();
+  };
+  const picker = body.querySelector('#file-picker');
+  body.querySelector('#choose-files').addEventListener('click', () => picker.click());
+  picker.addEventListener('change', () => upload([...picker.files]));
+  const moveFile = async (id, folder) => { try { await api(`${coursePath}/files/${encodeURIComponent(id)}/move`, { method: 'PUT', body: { folder } }); await refresh(); } catch (e) { message(e.message); } };
+  const moveFolder = async (from, parent) => { try { await api(`${coursePath}/folders/move`, { method: 'PUT', body: { from, parent } }); await refresh(); } catch (e) { message(e.message); } };
+  body.querySelectorAll('[data-file-move]').forEach(select => { select.value = visibleFiles.find(file => file.id === select.dataset.fileMove)?.folder || '';
+    select.addEventListener('change', () => moveFile(select.dataset.fileMove, select.value)); });
+  body.querySelectorAll('[data-folder-move]').forEach(select => { select.value = visibleFolders.find(path => path === select.dataset.folderMove)?.slice(0, select.dataset.folderMove.lastIndexOf('/')) || '';
+    select.addEventListener('change', () => moveFolder(select.dataset.folderMove, select.value)); });
+  body.querySelectorAll('[data-move-file],[data-move-folder]').forEach(card => card.addEventListener('dragstart', event => {
+    event.dataTransfer.setData('application/x-kelvin-item', JSON.stringify({ file: card.dataset.moveFile, folder: card.dataset.moveFolder }));
+    event.dataTransfer.effectAllowed = 'move';
+  }));
+  const dropTarget = (element, parent) => {
+    element.addEventListener('dragover', event => { event.preventDefault(); element.classList.add('drag-over'); });
+    element.addEventListener('dragleave', () => element.classList.remove('drag-over'));
+    element.addEventListener('drop', event => {
+      event.preventDefault(); element.classList.remove('drag-over');
+      const item = event.dataTransfer.getData('application/x-kelvin-item');
+      if (item) { const data = JSON.parse(item); if (data.file) moveFile(data.file, parent); else if (data.folder) moveFolder(data.folder, parent); }
+      else if (event.dataTransfer.files.length) { state.folder = parent; upload([...event.dataTransfer.files]); }
+    });
+  };
+  dropTarget(body.querySelector('#file-drop'), state.folder);
+  body.querySelectorAll('.folder-card,[data-folder].folder-link').forEach(element => dropTarget(element, element.dataset.moveFolder || element.dataset.folder));
 }
 async function renderStudio() { return renderStudioSurface('course'); }
 async function renderTemplate() { return renderStudioSurface('template'); }
@@ -398,16 +457,16 @@ async function renderStudioSurface(scope) {
   state.studioSelected = selected ? `${selected.itemKind}:${selected.id}` : null;
   const previous = published.cards.concat(published.skills).find(item => item.id === selected?.id);
   const body = document.querySelector('#workspace-body');
-  body.innerHTML = `<div class="section-title"><div><p class="eyebrow">${template ? 'Shared foundation' : 'Your course'}</p><h2>${template ? 'Global template' : 'Faculty studio'}</h2>
-    <p class="muted">${template ? 'Changes here are published for the generic template. Existing faculty courses keep their selected template version.' :
-      'Edit a draft, preview it, then publish when it is ready for students.'}</p></div></div>
+  body.innerHTML = `<div class="section-title"><div><p class="eyebrow">${template ? 'Shared by Kelvin' : 'Instructor course'}</p><h2>${template ? 'Shared template' : 'Lessons & teaching rules'}</h2>
+    <p class="muted">${template ? 'Edit the starting lessons and teaching rules for new courses. Existing instructor courses keep their selected template version.' :
+      'Edit your course lessons and teaching rules. Publish when students should see the changes.'}</p></div></div>
     <div class="studio-summary"><div><small>Published</small><strong>v${escapeHtml(template ? meta.templateVersion : meta.publishedVersion)}</strong></div>
       <div><small>Draft changes</small><strong>${escapeHtml(template ? meta.templateDraftCount : meta.draftCount)}</strong></div>
       ${template ? '' : `<div><small>Template used</small><strong>v${escapeHtml(meta.baseVersion)}</strong></div>`}</div>
     <div class="studio-actions"><button class="button" id="studio-publish" ${!(template ? meta.templateDraftCount : meta.draftCount) ? 'disabled' : ''}>Publish draft</button>
       ${!template && meta.templateVersion > meta.baseVersion ? '<button class="button secondary" id="studio-adopt">Update to latest template</button>' : ''}
-      <button class="button secondary" id="studio-new-card">New course card</button><button class="button secondary" id="studio-new-skill">New teaching skill</button></div>
-    <div class="studio-layout"><section class="panel studio-list"><h2>Content and skills</h2><label class="search-label">Find an item<input id="studio-search" type="search" placeholder="Search the course"></label>
+      <button class="button secondary" id="studio-new-card">New lesson</button><button class="button secondary" id="studio-new-skill">New teaching rule</button></div>
+    <div class="studio-layout"><section class="panel studio-list"><h2>Lessons and teaching rules</h2><label class="search-label">Find an item<input id="studio-search" type="search" placeholder="Search lessons and rules"></label>
       <div class="studio-items">${items.map(item => `<button class="content-item ${state.studioSelected === `${item.itemKind}:${item.id}` ? 'active' : ''}" data-studio-item="${escapeHtml(item.itemKind)}:${escapeHtml(item.id)}"><strong>${escapeHtml(item.title || item.name || item.id)}</strong>
         <span>${escapeHtml(item.itemKind === 'skill' ? 'Teaching skill' : item.kind)} · ${escapeHtml(item.origin || 'bundled template')}</span></button>`).join('')}</div></section>
       <section class="panel studio-editor">${selected ? `<p class="eyebrow">${escapeHtml(selected.origin || 'bundled template')}</p><h2>${escapeHtml(selected.title || selected.name || selected.id)}</h2>
@@ -416,10 +475,7 @@ async function renderStudioSurface(scope) {
         <label>Content<textarea name="body" rows="17" required></textarea></label>
         <label>Reason for change<input name="reason" maxlength="500" placeholder="What changed and why?"></label>
         <button class="button">Save draft</button><button class="button secondary" type="button" id="studio-reset">${template ? 'Reset to bundled item' : 'Reset to template'}</button></form><details class="studio-compare"><summary>Compare with published</summary>
-        <pre>${escapeHtml(previous?.body || 'New item; no published version yet.')}</pre></details><p id="studio-message" role="status"></p>` : '<p>Select an item to edit.</p>'}</section></div>
-    <section class="panel"><h2>Published history</h2><div class="history-list">${(template ? meta.templateHistory : meta.courseHistory).slice().reverse().map(release =>
-      `<div class="history-row"><strong>v${escapeHtml(release.version)}</strong><span>${escapeHtml(new Date(release.at).toLocaleString())}</span><span>${escapeHtml(release.count)} changes</span><span>${escapeHtml(release.reason || '')}</span>
-        <div class="history-items">${release.items.map(item => `<button class="quiet" data-restore-kind="${escapeHtml(item.kind)}" data-restore-item="${escapeHtml(item.itemId)}" data-restore-version="${escapeHtml(release.version)}">Restore ${escapeHtml(item.title)} to draft</button>`).join('')}</div></div>`).join('') || '<p class="muted">No published changes yet.</p>'}</div></section>`;
+        <pre>${escapeHtml(previous?.body || 'New item; no published version yet.')}</pre></details><p id="studio-message" role="status"></p>` : '<p>Select an item to edit.</p>'}</section></div>`;
   if (selected) {
     const form = body.querySelector('#studio-form');
     form.elements.title.value = selected.title || selected.name || selected.id;
@@ -442,13 +498,6 @@ async function renderStudioSurface(scope) {
       catch (e) { body.querySelector('#studio-message').textContent = e.message; }
     });
   }
-  body.querySelectorAll('[data-restore-version]').forEach(button => button.addEventListener('click', async () => {
-    try { await api(`${path}/restore`, { method: 'POST', body: { version: Number(button.dataset.restoreVersion),
-      kind: button.dataset.restoreKind, itemId: button.dataset.restoreItem,
-      expectedRevision: template ? meta.templateDraftRevision : meta.draftRevision } });
-      state.studioSelected = `${button.dataset.restoreKind}:${button.dataset.restoreItem}`; await renderStudioSurface(scope); }
-    catch (e) { showError(e.message); }
-  }));
   body.querySelectorAll('[data-studio-item]').forEach(button => button.addEventListener('click', () => {
     state.studioSelected = button.dataset.studioItem; renderStudioSurface(scope).catch(e => showError(e.message));
   }));
@@ -491,53 +540,6 @@ function renderNewStudioItem(scope, path, draft, meta, id, kind) {
       await renderStudioSurface(scope); }
     catch (e) { pane.querySelector('#studio-message').textContent = e.message; }
   });
-}
-async function renderLab() {
-  const course = encodeURIComponent(state.courseId);
-  const [scenarios, runs] = await Promise.all([
-    api(`/api/courses/${course}/pedagogy/scenarios`), api(`/api/courses/${course}/pedagogy/runs`)]);
-  const body = document.querySelector('#workspace-body');
-  body.innerHTML = `<div class="section-title"><div><p class="eyebrow">Pedagogy lab</p><h2>Test a tutoring version</h2>
-    <p class="muted">Run a fixed question against Kelvin's local model and review the response. External chat clients may behave differently.</p></div></div>
-    <div class="lab-layout"><section class="panel"><h2>Scenario</h2><form id="lab-run"><label>Question type<select name="scenarioId">${scenarios.map(s =>
-      `<option value="${escapeHtml(s.id)}">${escapeHtml(s.title)}</option>`).join('')}</select></label>
-      <label>Version<select name="mode"><option value="published">Published</option><option value="draft">Current draft</option></select></label>
-      <button class="button" ${state.account.role === 'researcher' ? 'disabled' : ''}>Run test</button></form>
-      <div id="scenario-description" class="scenario-description"></div><p id="lab-message" role="status"></p></section>
-      <section class="panel"><h2>What to review</h2><ul id="lab-checklist" class="checklist"></ul>
-      <p class="muted">A human reviewer decides whether the response follows the teaching rule. A passing test is not a measure of student learning.</p></section></div>
-    <section class="panel"><h2>Version comparison</h2><div id="lab-comparison" class="lab-comparison"></div></section>
-    <section class="panel"><div class="section-title"><h2>Run history</h2><span class="muted">${escapeHtml(runs.total)} runs</span></div>
-      <div class="run-list">${runs.rows.map(run => `<article class="run-card"><div class="run-head"><strong>${escapeHtml(scenarios.find(s => s.id === run.scenarioId)?.title || run.scenarioId)}</strong>
-        <span class="badge ${run.review?.verdict === 'needs-work' ? 'demo' : ''}">${escapeHtml(run.review?.verdict || 'Needs review')}</span></div>
-        <p class="muted">${escapeHtml(new Date(run.at).toLocaleString())} · ${escapeHtml(run.mode)} · course v${escapeHtml(run.courseVersion)} · template v${escapeHtml(run.templateVersion)}</p>
-        <p class="muted">${escapeHtml(run.responseMode)}${run.model ? ` · ${escapeHtml(run.model)}` : ''}</p>
-        <pre>${escapeHtml(run.response)}</pre><p class="muted">Evidence: ${escapeHtml(run.evidence.map(e => e.title || e.id).join(', ') || 'none')}</p>
-        ${run.review ? `<p><strong>Reviewer:</strong> ${escapeHtml(run.review.note || run.review.verdict)}</p>` : ''}
-        ${state.account.role === 'researcher' ? '' : `<form class="lab-review" data-run="${escapeHtml(run.id)}"><label>Verdict<select name="verdict">
-          <option value="pass">Follows the rule</option><option value="needs-work">Needs work</option><option value="uncertain">Uncertain</option></select></label>
-          <label>Observation<input name="note" maxlength="2000" placeholder="What did Kelvin do?"></label><button class="button secondary">Save review</button></form>`}</article>`).join('') || '<p class="muted">No tests yet. Run a scenario to start comparing versions.</p>'}</div></section>`;
-  const select = body.querySelector('#lab-run [name="scenarioId"]');
-  const describe = () => { const scenario = scenarios.find(s => s.id === select.value);
-    body.querySelector('#scenario-description').textContent = scenario?.question || '';
-    body.querySelector('#lab-checklist').innerHTML = (scenario?.review || []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
-    const pair = ['published','draft'].map(mode => runs.rows.find(run => run.scenarioId === select.value && run.mode === mode));
-    body.querySelector('#lab-comparison').innerHTML = pair.map((run, index) => `<div class="compare-version"><h3>${index ? 'Draft' : 'Published'}</h3>
-      ${run ? `<p class="muted">Course v${escapeHtml(run.courseVersion)} · template v${escapeHtml(run.templateVersion)} · ${escapeHtml(run.review?.verdict || 'needs review')}</p>
-        <pre>${escapeHtml(run.response)}</pre>` : '<p class="muted">No run for this version yet.</p>'}</div>`).join(''); };
-  select.addEventListener('change', describe); describe();
-  body.querySelector('#lab-run').addEventListener('submit', async event => {
-    event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget));
-    const button = event.currentTarget.querySelector('button'); button.disabled = true; button.textContent = 'Running…';
-    try { await api(`/api/courses/${course}/pedagogy/runs`, { method: 'POST', body: values }); await renderLab(); }
-    catch (e) { body.querySelector('#lab-message').textContent = e.message; button.disabled = false; button.textContent = 'Run test'; }
-  });
-  body.querySelectorAll('.lab-review').forEach(form => form.addEventListener('submit', async event => {
-    event.preventDefault();
-    try { await api(`/api/courses/${course}/pedagogy/runs/${encodeURIComponent(form.dataset.run)}/review`,
-      { method: 'PUT', body: Object.fromEntries(new FormData(form)) }); await renderLab(); }
-    catch (e) { showError(e.message); }
-  }));
 }
 async function renderAdmin() {
   const params = new URLSearchParams({ q: state.adminQuery, role: state.adminRole, offset: String(state.adminOffset) });

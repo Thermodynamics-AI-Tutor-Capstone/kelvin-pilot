@@ -122,17 +122,83 @@ export async function courseFiles(courseId) {
   return courseId === oconnor.id ? [...[...lectures, ...documents].map(f => ({ ...f, courseId, professorId: oconnor.professorId,
     size: Buffer.byteLength(f.text), createdAt: '2023-08-11T00:00:00.000Z', version: 1, sourceTerm: 'Summer 2023' })), ...stored] : stored;
 }
-export async function courseFileVersions(courseId, name) { return (await readState(filesKey, [])).filter(f => f.courseId === courseId && f.name === name); }
+const foldersKey = 'course-folders.json';
+const folderPath = value => String(value || '').trim();
+const validFolder = value => value === '' || (value.length <= 240 && value.split('/').every(part =>
+  part.length > 0 && part.length <= 80 && /^[\w .()\-]+$/.test(part) && part !== '.' && part !== '..'));
+export async function courseFolders(courseId) {
+  return (await readState(foldersKey, [])).filter(folder => folder.courseId === courseId).map(folder => folder.path);
+}
+export async function createCourseFolder(actorId, courseId, parentInput, nameInput) {
+  const course = await courseById(courseId), parent = folderPath(parentInput), name = folderPath(nameInput);
+  if (!course || course.professorId !== actorId && !(await readState(accountsKey, [])).some(a => a.id === actorId && a.role === 'operator'))
+    throw new Error('Course unavailable');
+  if (!validFolder(parent) || !validFolder(name) || name.includes('/') || !name) throw new Error('Invalid folder name');
+  const path = parent ? `${parent}/${name}` : name;
+  if (!validFolder(path)) throw new Error('Folder path is too long');
+  await mutateState(foldersKey, [], folders => {
+    if (parent && !folders.some(f => f.courseId === courseId && f.path === parent)) throw new Error('Parent folder unavailable');
+    if (folders.some(f => f.courseId === courseId && f.path === path)) throw new Error('Folder already exists');
+    folders.push({ courseId, path, createdAt: new Date().toISOString() });
+  });
+  return { path };
+}
+export async function moveCourseFolder(actorId, courseId, fromInput, toInput) {
+  const course = await courseById(courseId), from = folderPath(fromInput), parent = folderPath(toInput);
+  if (!course || course.professorId !== actorId && !(await readState(accountsKey, [])).some(a => a.id === actorId && a.role === 'operator'))
+    throw new Error('Course unavailable');
+  const folders = await courseFolders(courseId);
+  if (!from || !folders.includes(from) || !validFolder(parent) || parent === from || parent.startsWith(`${from}/`) ||
+      parent && !folders.includes(parent)) throw new Error('Invalid folder move');
+  const name = from.split('/').at(-1), target = parent ? `${parent}/${name}` : name;
+  if (target === from) return { path: from };
+  const moving = folders.filter(path => path === from || path.startsWith(`${from}/`));
+  if (moving.some(path => folders.includes(target + path.slice(from.length)))) throw new Error('Folder already exists at destination');
+  const files = await courseFiles(courseId);
+  const movedFiles = files.filter(file => (file.folder || '') === from || file.folder?.startsWith(`${from}/`));
+  if (movedFiles.some(file => files.some(other => other.id !== file.id && other.name === file.name &&
+      (other.folder || '') === target + file.folder.slice(from.length) && !movedFiles.some(moved => moved.id === other.id))))
+    throw new Error('A destination folder already has a file with the same name');
+  await mutateState(foldersKey, [], data => {
+    for (const folder of data.filter(item => item.courseId === courseId && (item.path === from || item.path.startsWith(`${from}/`))))
+      folder.path = target + folder.path.slice(from.length);
+  });
+  await mutateState(filesKey, [], files => {
+    for (const file of files.filter(item => item.courseId === courseId && (item.folder === from || item.folder?.startsWith(`${from}/`))))
+      file.folder = target + file.folder.slice(from.length);
+  });
+  return { path: target };
+}
+export async function moveCourseFile(actorId, courseId, fileId, folderInput) {
+  const course = await courseById(courseId), folder = folderPath(folderInput);
+  if (!course || course.professorId !== actorId && !(await readState(accountsKey, [])).some(a => a.id === actorId && a.role === 'operator'))
+    throw new Error('Course unavailable');
+  if (!validFolder(folder) || folder && !(await courseFolders(courseId)).includes(folder)) throw new Error('Folder unavailable');
+  const current = (await courseFiles(courseId)).find(file => file.id === fileId);
+  if (!current || current.sourcePath) throw new Error('File unavailable');
+  if ((current.folder || '') === folder) return fileMetadata(current);
+  if ((await courseFiles(courseId)).some(file => file.name === current.name && (file.folder || '') === folder))
+    throw new Error('A file with this name already exists in that folder');
+  await mutateState(filesKey, [], files => {
+    for (const file of files.filter(item => item.courseId === courseId && item.name === current.name && (item.folder || '') === (current.folder || '')))
+      file.folder = folder;
+  });
+  return { ...fileMetadata(current), folder };
+}
+export async function courseFileVersions(courseId, name, folder = '') { return (await readState(filesKey, [])).filter(f => f.courseId === courseId && f.name === name && (f.folder || '') === folder); }
 export const fileMetadata = f => ({ id: f.id, name: f.name, title: f.name, kind: 'file', mimeType: f.mimeType, size: f.size, createdAt: f.createdAt,
+  folder: f.folder || '',
   version: f.version || 1, supersedes: f.supersedes || null, sourcePath: f.sourcePath || null, sourceTerm: f.sourceTerm || null,
   excerpt: f.text.slice(0, 180) });
-export async function addCourseFile(professorId, courseId, nameInput, mimeType, base64) {
+export async function addCourseFile(professorId, courseId, nameInput, mimeType, base64, folderInput = '') {
   const course = await courseById(courseId);
   const account = (await readState(accountsKey, [])).find(a => a.id === professorId && !a.disabled);
   if (!course || !account || (account.role !== 'operator' && course.professorId !== professorId) ||
     professorId === stock.professorId) throw new Error('Course unavailable');
   const name = String(nameInput || '').trim();
   if (!name || name.length > 120 || !/^[\w .()\-]+$/.test(name)) throw new Error('Invalid file name');
+  const folder = folderPath(folderInput);
+  if (!validFolder(folder) || folder && !(await courseFolders(courseId)).includes(folder)) throw new Error('Folder unavailable');
   if (typeof base64 !== 'string' || base64.length > 3_000_000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) throw new Error('File is too large or invalid');
   const bytes = Buffer.from(base64, 'base64');
   if (!bytes.length || bytes.length > 2_200_000) throw new Error('File must be under 2 MB');
@@ -155,11 +221,11 @@ export async function addCourseFile(professorId, courseId, nameInput, mimeType, 
     text = bytes.toString('utf8');
   } else throw new Error('Upload a PDF, TXT, MD, or CSV file');
   if (!text.trim()) throw new Error('No readable text found in this file');
-  const file = { id: `file-${randomBytes(12).toString('hex')}`, courseId, professorId, name,
+  const file = { id: `file-${randomBytes(12).toString('hex')}`, courseId, professorId, name, folder,
     mimeType: name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'text/plain', size: bytes.length,
     text: text.slice(0, 80_000), createdAt: new Date().toISOString() };
   await mutateState(filesKey, [], data => {
-    const earlier = data.filter(item => item.courseId === courseId && item.name === name);
+    const earlier = data.filter(item => item.courseId === courseId && item.name === name && (item.folder || '') === folder);
     const latest = earlier.at(-1);
     if (latest) { latest.archived = true; file.supersedes = latest.id; }
     file.version = earlier.length + 1;

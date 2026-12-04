@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { registerProfessor, createCourse, enrollStudent, addCourseFile } from '../demo.mjs';
+import { registerProfessor, createCourse, enrollStudent, addCourseFile, createCourseFolder } from '../demo.mjs';
 import { mutateState, addRpcEvent, addStoredUsage, addStoredEvent } from '../persistence.mjs';
 import { loadContent } from '../content.mjs';
 import { saveStudioDraft, publishStudio, adoptTemplate } from '../studio.mjs';
@@ -29,10 +29,13 @@ await saveStudioDraft('template', 'demo-me300', operator, null, { kind: 'skill',
   reason: 'Make the next-step check explicit', expectedRevision: 1 });
 await publishStudio('template', 'demo-me300', operator, null, 'Shared template release');
 const course = await createCourse(faculty.id, { code: 'ME 300-01', title: 'Engineering Thermodynamics · Fall 2026' });
+await createCourseFolder(faculty.id, course.id, '', 'Weekly notes');
+await createCourseFolder(faculty.id, course.id, '', 'Practice');
+await createCourseFolder(faculty.id, course.id, 'Weekly notes', 'Week 4');
 await addCourseFile(faculty.id, course.id, 'Week 4 notes.txt', 'text/plain',
-  Buffer.from('This week: identify the system boundary, then set up the first-law energy balance.').toString('base64'));
+  Buffer.from('This week: identify the system boundary, then set up the first-law energy balance.').toString('base64'), 'Weekly notes/Week 4');
 await addCourseFile(faculty.id, course.id, 'Week 4 notes.txt', 'text/plain',
-  Buffer.from('Updated Week 4: identify the system boundary, then set up the first-law and entropy balances.').toString('base64'));
+  Buffer.from('Updated Week 4: identify the system boundary, then set up the first-law and entropy balances.').toString('base64'), 'Weekly notes/Week 4');
 await adoptTemplate(course.id, faculty, course);
 await saveStudioDraft('course', course.id, faculty, course, { kind: 'card', itemId: 'topic:m7-07-entropy',
   value: { ...templateCard, title: 'Entropy in Dr. Chen’s section',
