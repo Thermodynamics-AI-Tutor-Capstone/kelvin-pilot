@@ -68,6 +68,7 @@ docker compose exec -T db psql -U kelvin -d kelvin -Atc 'SELECT count(*) FROM ke
 ```
 
 The pilot's PSU-email student flow does not verify identity. See the [Penn State SSO plan](docs/PENN-STATE-SSO-PLAN.md) for the IAM registration and integration steps.
+Instructor self-registration is disabled by default because a typed PSU email does not prove faculty status. An operator can provision an approved instructor with `node provision-role.mjs instructor <psu-email> <name>` in the GB10 application environment and deliver the generated password through an approved private channel. Set `KELVIN_ENABLE_INSTRUCTOR_REGISTRATION=1` only for isolated local tests. The [Spring readiness audit](docs/SPRING-2027-PILOT-READINESS.md) maps Xiang's requested workflow to deployed and outstanding work.
 
 ## Faculty studio and operator view
 
@@ -76,6 +77,8 @@ The dashboard has a faculty studio for course cards and teaching skills. Faculty
 The pedagogy lab runs fixed thermodynamics questions against Kelvin's configured local model, records the course and template versions, and lets a reviewer mark a response as following the rule, needing work, or uncertain. A local preview without a model shows context-only results; it cannot judge the tutoring response. MCP call records also carry template and pedagogy version numbers. Calls from external chat clients show which Kelvin rules were available, not the client's final answer.
 
 The operator's **All activity** tab searches faculty and student accounts, shows recent MCP use, imported prompts, reflections, learning summaries, and 24-hour site traffic, and links to each faculty course. Operators can correct account details and add notes to evidence records. Source events stay intact; the note and account edits have an audit trail. The operator view is separate from the privacy-thresholded faculty charts.
+
+On this local branch, a course owner can also see recent student MCP requests and export up to 5,000 stored events as CSV. Kelvin records request arguments and status, not MCP response bodies or complete conversations in the student's AI app. Uploaded course files retain extracted text and version history in PostgreSQL, not original file bytes or images.
 
 For an isolated sample workspace, set `KELVIN_MCP_DATA_DIR` to a disposable local directory, set `KELVIN_PREVIEW_SEED=1`, and run `node scripts/seed-studio-preview.mjs`, supplying the preview account password on standard input. Never point that script at the GB10 data directory.
 

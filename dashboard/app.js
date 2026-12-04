@@ -40,31 +40,22 @@ signout.addEventListener('click', async () => {
 async function welcome() {
   signout.classList.add('hidden'); identity.textContent = '';
   app.innerHTML = `<div class="welcome-screen"><section class="intro"><p class="eyebrow">Your course workspace</p><h1>Welcome to Kelvin</h1><p class="lead">Choose how you use Kelvin to open your dashboard.</p></section>
-    <div class="entry-grid"><section class="panel entry-card"><span class="entry-icon" aria-hidden="true">S</span><h2>Student</h2><p>Use the PSU email you connected to Kelvin in your chat app.</p>
+    <div class="entry-grid"><section class="panel entry-card"><span class="entry-icon" aria-hidden="true">S</span><h2>Student</h2><p>Use the PSU email you connected to Kelvin in your chat app. This pilot does not verify email ownership yet.</p>
       <form id="student-form"><label>PSU email<input type="email" name="email" placeholder="you@psu.edu" autocomplete="email" required></label>
       <button class="button full">Open dashboard</button></form></section>
-    <section class="panel entry-card"><span class="entry-icon" aria-hidden="true">P</span><h2>Professor</h2>
-      <div class="tab-row"><button class="mini-tab active" data-auth="signin">Sign in</button><button class="mini-tab" data-auth="register">Create account</button></div>
-      <form id="professor-form"><div id="name-row" class="hidden"><label>Your name<input name="name" autocomplete="name"></label></div>
+    <section class="panel entry-card"><span class="entry-icon" aria-hidden="true">P</span><h2>Instructor</h2>
+      <form id="professor-form">
       <label>PSU email<input name="email" type="email" placeholder="you@psu.edu" autocomplete="username" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
-      <button class="button full" id="professor-submit">Sign in</button></form><p class="hint">Want to explore first? <button class="quiet" id="sample-view" type="button">Open sample view</button></p></section></div>
+      <button class="button full" id="professor-submit">Sign in</button></form><p class="hint">Need an account? Ask the Kelvin operator. <button class="quiet" id="sample-view" type="button">Or open a sample view</button></p></section></div>
     <p id="message" class="error" role="alert"></p><p class="welcome-help">New to Kelvin? <a href="/#connect">See connection steps</a></p></div>`;
   document.querySelector('#student-form').addEventListener('submit', async event => {
     event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget));
     try { await setSession(await api('/api/student-session', { method: 'POST', body: values, auth: false })); } catch (e) { error(e.message); }
   });
-  let mode = 'signin';
-  document.querySelectorAll('[data-auth]').forEach(button => button.addEventListener('click', () => {
-    mode = button.dataset.auth; document.querySelectorAll('[data-auth]').forEach(item => item.classList.toggle('active', item === button));
-    document.querySelector('#name-row').classList.toggle('hidden', mode !== 'register');
-    document.querySelector('#professor-form [name="password"]').minLength = mode === 'register' ? 8 : 1;
-    document.querySelector('#professor-submit').textContent = mode === 'register' ? 'Create professor account' : 'Sign in';
-    document.querySelector('#professor-form [name="email"]').placeholder = mode === 'register' ? 'you@psu.edu' : '';
-  }));
   document.querySelector('#professor-form').addEventListener('submit', async event => {
     event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget));
-    try { await setSession(await api(mode === 'register' ? '/api/professor-register' : '/api/professor-session',
+    try { await setSession(await api('/api/professor-session',
       { method: 'POST', body: values, auth: false })); } catch (e) { error(e.message); }
   });
   document.querySelector('#sample-view').addEventListener('click', async () => {
@@ -84,7 +75,9 @@ async function loadSampleContent() {
 }
 async function loadWorkspace() {
   state.courses = await api('/api/courses');
-  if (!state.courses.some(c => c.id === state.courseId)) state.courseId = state.courses[0]?.id;
+  if (!state.courses.some(c => c.id === state.courseId))
+    state.courseId = (state.account.role === 'student' ? state.courses[0] :
+      [...state.courses].reverse().find(c => c.createdAt && !c.sourceCourse))?.id || state.courses[0]?.id;
   if (state.account.role === 'student') state.student = await api('/api/student');
   await loadCourse();
 }
@@ -93,7 +86,7 @@ async function loadCourse() {
   const id = encodeURIComponent(state.courseId);
   state.detail = await api(`/api/courses/${id}`);
   state.analytics = ['instructor','operator'].includes(state.account.role) ? await api(`/api/courses/${id}/analytics`) : null;
-  state.preview = Boolean(state.analytics?.suppressed);
+  state.preview = false;
   state.selected = null; renderWorkspace();
 }
 function renderWorkspace() {
@@ -101,14 +94,29 @@ function renderWorkspace() {
   identity.textContent = state.account.email || state.account.name;
   signout.classList.remove('hidden');
   const course = state.detail?.course || state.courses[0];
+  const role = state.account.role;
+  const groups = role === 'student' ? [
+    { label: 'My learning', tabs: [['learning', 'My learning']] },
+    { label: 'Materials', tabs: [['content', 'Course materials']] }
+  ] : [
+    { label: 'Overview', tabs: [['activity', 'Overview']] },
+    { label: 'Materials', tabs: role === 'sample' || role === 'researcher' ? [['content', 'Browse materials']] :
+      [['upload', 'Upload files'], ['content', 'Browse materials'], ['manage', 'Schedule & history']] },
+    ...(role === 'sample' ? [] : [{ label: 'Teaching', tabs: role === 'researcher' ? [['lab', 'Pedagogy tests']] :
+      [['studio', 'Content & skills'], ['lab', 'Pedagogy tests'], ...(role === 'operator' ? [['template', 'Shared template']] : [])] }]),
+    ...(role === 'operator' ? [{ label: 'People', tabs: [['admin', 'People & activity']] }] : [])
+  ];
+  const currentGroup = groups.find(group => group.tabs.some(([id]) => id === state.tab)) || groups[0];
+  if (!currentGroup.tabs.some(([id]) => id === state.tab)) state.tab = currentGroup.tabs[0][0];
   app.innerHTML = `<div class="workspace-head">${professor && state.account.role !== 'sample' ?
     `<label class="course-switch">Course<select id="course-select">${state.courses.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === state.courseId ? 'selected' : ''}>${escapeHtml(c.code)} · ${escapeHtml(c.title)}</option>`).join('')}</select></label>` :
     `<h1>${escapeHtml(professor ? course?.code || course?.title : course?.title || 'Your course')}</h1>`}</div>
-    <nav class="nav-tabs" aria-label="Workspace sections">${(professor ? state.account.role === 'researcher' ? [['activity', 'Activity over time'], ['content', 'Course content'], ['lab', 'Pedagogy lab']] :
-      [['activity', 'Activity over time'], ['content', 'Course content'], ['studio', 'Faculty studio'], ['lab', 'Pedagogy lab'], ['manage', 'Schedule & versions'], ['upload', 'Courses & uploads'],
-        ...(state.account.role === 'operator' ? [['template', 'Global template'], ['admin', 'All activity']] : [])] : [['learning', 'My learning'], ['content', 'Course content']])
-      .map(([id, label]) => `<button data-tab="${id}" class="${state.tab === id ? 'active' : ''}">${label}</button>`).join('')}</nav>
+    <nav class="nav-tabs" aria-label="Workspace sections">${groups.map(group =>
+      `<button data-primary="${group.tabs[0][0]}" class="${group === currentGroup ? 'active' : ''}">${group.label}</button>`).join('')}</nav>
+    ${currentGroup.tabs.length > 1 ? `<nav class="subnav" aria-label="${currentGroup.label} sections">${currentGroup.tabs.map(([id, label]) =>
+      `<button data-tab="${id}" class="${state.tab === id ? 'active' : ''}">${label}</button>`).join('')}</nav>` : ''}
     <section id="workspace-body"></section>`;
+  document.querySelectorAll('[data-primary]').forEach(button => button.addEventListener('click', () => { state.tab = button.dataset.primary; renderWorkspace(); }));
   document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => { state.tab = button.dataset.tab; renderWorkspace(); }));
   document.querySelector('#course-select')?.addEventListener('change', event => { state.courseId = event.target.value; loadCourse().catch(e => showError(e.message)); });
   if (state.tab === 'activity') renderActivity();
@@ -174,6 +182,39 @@ function renderActivity() {
   document.querySelector('#run-dream')?.addEventListener('click', async () => {
     try { await api(`/api/courses/${encodeURIComponent(state.courseId)}/dream`, { method: 'POST' }); await loadCourse(); }
     catch (e) { showError(e.message); }
+  });
+  if (state.account.role === 'operator' || (state.account.role === 'instructor' && state.detail?.course?.professorId === state.account.id)) renderCourseRequests().catch(e => {
+    const node = document.querySelector('#request-feed'); if (node) node.textContent = e.message;
+  });
+}
+async function renderCourseRequests() {
+  const courseId = state.courseId;
+  const body = document.querySelector('#workspace-body');
+  body.insertAdjacentHTML('beforeend', `<section class="panel request-panel"><div class="section-title"><div><h2>Student requests to Kelvin</h2>
+    <p class="muted">MCP tool calls from this course. Kelvin records the request and status, but not the chat app's full conversation or tool response. Export includes up to 5,000 recent requests.</p></div>
+    <button id="export-requests" class="button secondary" type="button">Export requests</button></div><div id="request-feed">Loading requests…</div></section>`);
+  const data = await api(`/api/courses/${encodeURIComponent(courseId)}/requests`);
+  if (state.courseId !== courseId || !document.querySelector('#request-feed')) return;
+  document.querySelector('#request-feed').innerHTML = data.rows.length ? `<div class="request-list">${data.rows.map(row => {
+    const detail = row.arguments?.question || row.arguments?.query || row.arguments?.id || row.arguments?.name || '';
+    return `<article class="request-row"><div><time>${escapeHtml(new Date(row.at).toLocaleString())}</time><strong>${escapeHtml(row.tool)}</strong>
+      <span>${escapeHtml(row.client || 'Unknown app')} · ${escapeHtml(row.studentId || 'Student account')} · ${escapeHtml(row.status)}</span></div>
+      ${detail ? `<p>${escapeHtml(detail)}</p>` : ''}</article>`;
+  }).join('')}</div><p class="muted">Showing ${data.rows.length} of ${data.total} recent requests.</p>` :
+    '<p class="muted">No student MCP requests have reached this course yet.</p>';
+  document.querySelector('#export-requests').addEventListener('click', async event => {
+    const button = event.currentTarget; button.disabled = true; button.textContent = 'Preparing export…';
+    try {
+      const exportData = await api(`/api/courses/${encodeURIComponent(courseId)}/requests?export=1`);
+      const cells = value => `"${String(value ?? '').replace(/^[=+\-@]/, "'$&").replaceAll('"', '""')}"`;
+      const columns = ['at','studentId','client','tool','arguments','status','durationMs','courseVersion'];
+      const csv = [columns.map(cells).join(','), ...exportData.rows.map(row => columns.map(key =>
+        cells(key === 'arguments' ? JSON.stringify(row.arguments) : row[key])).join(','))].join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a'); link.href = url; link.download = `kelvin-requests-${courseId}.csv`;
+      document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { document.querySelector('#request-feed').insertAdjacentHTML('beforeend', `<p class="error">${escapeHtml(e.message)}</p>`); }
+    finally { button.disabled = false; button.textContent = 'Export requests'; }
   });
 }
 function renderLearning() {
@@ -321,12 +362,14 @@ function renderUpload() {
   if (state.account.role === 'sample' || state.account.demoProfessor ||
       (state.account.role !== 'operator' && state.detail?.course?.professorId !== state.account.id)) {
     body.innerHTML = '<section class="panel"><h2>Reference course</h2><p>This course is read-only for your account. Select your own course to add materials.</p></section>'; return; }
-  body.innerHTML = `<div class="upload-grid"><section class="panel"><h2>Add a course</h2>
-    <form id="course-form"><label>Course code<input name="code" placeholder="ME 300" maxlength="30" required></label>
-    <label>Course title<input name="title" placeholder="Engineering Thermodynamics" maxlength="120" required></label><button class="button">Create course</button></form></section>
-    <section class="panel"><h2>Upload to ${escapeHtml(state.detail.course.code)}</h2><p class="muted">PDF, TXT, MD, CSV · 2 MB max</p>
+  body.innerHTML = `<div class="section-title"><div><h2>Course materials</h2><p class="muted">Upload a new file each week, or use the same filename to replace the current version.</p></div></div>
+    <div class="upload-grid"><section class="panel"><h2>Upload to ${escapeHtml(state.detail.course.code)}</h2><p class="muted">PDF, TXT, MD, CSV · 2 MB max</p>
     <form id="upload-form"><label>Choose a file<input name="file" type="file" accept=".pdf,.txt,.md,.csv" required></label><button class="button">Upload file</button></form>
-    <p id="upload-message" class="error" role="status"></p></section></div>
+    <p class="hint">Kelvin stores extracted text and version history in its GB10 database. Original file bytes and images are not retained. Students see the current version when Kelvin next reads this course.</p>
+    <p id="upload-message" class="error" role="status"></p></section>
+    <section class="panel"><h2>Another section?</h2><p class="muted">Keep each instructor's materials separate by creating a course for that section.</p>
+    <details><summary>Create a course</summary><form id="course-form"><label>Course code<input name="code" placeholder="ME 300" maxlength="30" required></label>
+    <label>Course title<input name="title" placeholder="Engineering Thermodynamics" maxlength="120" required></label><button class="button">Create course</button></form></details></section></div>
     <section class="panel"><h2>Files in this course</h2>${state.detail.files.length ? `<ul class="simple-list">${state.detail.files.map(file => `<li>${escapeHtml(file.name)} <small>v${escapeHtml(file.version)} · ${escapeHtml(new Date(file.createdAt).toLocaleDateString())}</small></li>`).join('')}</ul>` : '<p class="muted">No files uploaded yet.</p>'}</section>`;
   document.querySelector('#course-form').addEventListener('submit', async event => {
     event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget));

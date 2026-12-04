@@ -28,6 +28,14 @@ export async function recordMcpCall({ requestId, user, body, userAgent, status, 
 export async function mcpCallEvents(courseId, studentId) {
   return storedRpcEvents(courseId, studentId);
 }
+export async function courseRequestFeed(courseId, offset = 0, limit = 25) {
+  const events = (await mcpCallEvents(courseId)).filter(event => event.role === 'student' && event.tool).reverse();
+  return { total: events.length, offset, rows: events.slice(offset, offset + limit).map(event => ({
+    id: event.id, at: event.at, studentId: event.studentId, tool: event.tool,
+    arguments: event.arguments || {}, client: event.client, status: event.status,
+    durationMs: event.durationMs, courseVersion: event.courseVersion
+  })) };
+}
 export async function studentInsights(studentId) { return (await readState(insightKey, {})).students?.[studentId] || null; }
 export async function courseInsights(courseId) { return (await readState(insightKey, {})).courses?.[courseId] || null; }
 export async function dreamCourse(courseId, cards) {

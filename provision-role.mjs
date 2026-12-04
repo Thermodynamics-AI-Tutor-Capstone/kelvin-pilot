@@ -2,8 +2,8 @@ import { randomBytes, scryptSync } from 'node:crypto';
 import { mutateState } from './persistence.mjs';
 
 const [role, email, name] = process.argv.slice(2);
-if (!['operator','researcher'].includes(role) || !/^[a-z0-9._+%-]+@psu\.edu$/i.test(email || '') || !name?.trim()) {
-  console.error('Usage: node provision-role.mjs <operator|researcher> <psu-email> <name>');
+if (!['operator','researcher','instructor'].includes(role) || !/^[a-z0-9._+%-]+@psu\.edu$/i.test(email || '') || !name?.trim()) {
+  console.error('Usage: node provision-role.mjs <operator|researcher|instructor> <psu-email> <name>');
   process.exit(2);
 }
 const password = randomBytes(24).toString('base64url');

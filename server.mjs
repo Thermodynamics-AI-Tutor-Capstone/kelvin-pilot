@@ -16,7 +16,7 @@ import { persistenceReady } from './persistence.mjs';
 import { modelReady, modelName } from './model-client.mjs';
 import { contentForCourse, courseRevisions, courseSchedule, saveCourseSchedule,
   coursePosition, canEditCourse, sourceInventory } from './course-system.mjs';
-import { recordMcpCall, dreamCourse, courseInsights, studentInsights, importChatExport, studentImports, mcpCallEvents } from './learning-data.mjs';
+import { recordMcpCall, dreamCourse, courseInsights, studentInsights, importChatExport, studentImports, mcpCallEvents, courseRequestFeed } from './learning-data.mjs';
 import { askKelvin } from './ask-kelvin.mjs';
 import { studioState, saveStudioDraft, publishStudio, adoptTemplate, restoreStudioItem } from './studio.mjs';
 import { adminOverview, adminAccounts, adminAccount, adminActivity, adminUpdateAccount, adminNoteEvidence, adminAudit, adminTraffic } from './admin-data.mjs';
@@ -245,9 +245,11 @@ const demoRateLimit = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHead
 app.post('/api/student-session', demoRateLimit, async (req, res) => {
   const account = await studentForEmail(req.body?.email);
   return account ? res.json(await makeSession(account))
-    : res.status(404).json({ error: 'Connect Kelvin in Claude first to choose your professor and course.' });
+    : res.status(404).json({ error: 'Connect Kelvin in your chat app first to choose your instructor and course.' });
 });
 app.post('/api/professor-register', demoRateLimit, async (req, res) => {
+  if (process.env.KELVIN_ENABLE_INSTRUCTOR_REGISTRATION !== '1')
+    return res.status(403).json({ error: 'Ask a Kelvin operator to create your instructor account.' });
   try { return res.json(await makeSession(await registerProfessor(req.body || {}))); }
   catch (e) { return res.status(400).json({ error: e.message }); }
 });
@@ -445,6 +447,14 @@ app.get('/api/courses/:courseId/evidence', demoAccount, requireCourse, async (re
   const events = await mcpCallEvents(req.course.id);
   return res.json({ count: events.length, methods: [...new Set(events.map(e => e.tool).filter(Boolean))],
     sample: events.slice(-10).map(({ id, at, tool, courseVersion, client, status }) => ({ id, at, tool, courseVersion, client, status })) });
+});
+app.get('/api/courses/:courseId/requests', demoAccount, requireCourse, async (req, res) => {
+  if (!['instructor','operator'].includes(req.demoAccount.role) ||
+      (req.demoAccount.role === 'instructor' && req.course.professorId !== req.demoAccount.id))
+    return res.status(403).json({ error: 'Course owner access required' });
+  const limit = req.query.export === '1' ? 5000 : 25;
+  res.set('Cache-Control', 'no-store');
+  return res.json(await courseRequestFeed(req.course.id, pageNumber(req.query.offset), limit));
 });
 app.use(mcpAuthRouter({ provider: oauth, issuerUrl: new URL(origin), resourceServerUrl: resourceUrl,
   scopesSupported: ['mcp:tools'], resourceName: 'Kelvin: Penn State ME 300 Engineering Thermodynamics learning account' }));

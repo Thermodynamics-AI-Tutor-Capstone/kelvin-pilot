@@ -18,7 +18,7 @@ test('professors own courses and files; students choose and switch professors th
   const port = 35000 + Math.floor(Math.random() * 1000);
   const origin = `http://127.0.0.1:${port}`;
   const env = { ...process.env, KELVIN_MCP_DATA_DIR: dir, PORT: String(port), KELVIN_PUBLIC_ORIGIN: origin,
-    KELVIN_DASHBOARD_ORIGIN: origin, KELVIN_HOST_MODE: 'public', DEEPSEEK_API_KEY: '' };
+    KELVIN_DASHBOARD_ORIGIN: origin, KELVIN_HOST_MODE: 'public', KELVIN_ENABLE_INSTRUCTOR_REGISTRATION: '1', DEEPSEEK_API_KEY: '' };
   const child = spawn(process.execPath, ['server.mjs'], { cwd: import.meta.dirname + '/..', env });
   async function api(path, method = 'GET', body, token) {
     const response = await fetch(origin + path, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}),
@@ -99,6 +99,14 @@ test('professors own courses and files; students choose and switch professors th
     assert.ok(tools.includes('switch_professor'));
     const file = await client.callTool({ name: 'get_course_file', arguments: { id: uploaded.body.id } });
     assert.match(file.content[0].text, /Office hours are on Tuesday/);
+    const replacement = await api(`/api/courses/${courseId}/files`, 'POST', { name: 'Syllabus.txt', mimeType: 'text/plain',
+      base64: Buffer.from('Office hours have moved to Thursday.').toString('base64') }, firstToken);
+    assert.equal(replacement.status, 201);
+    const currentFiles = await client.callTool({ name: 'list_course_files', arguments: {} });
+    assert.equal(JSON.parse(currentFiles.content[0].text).files[0].id, replacement.body.id);
+    const updatedFile = await client.callTool({ name: 'get_course_file', arguments: { id: replacement.body.id } });
+    assert.match(updatedFile.content[0].text, /moved to Thursday/);
+    assert.equal((await client.callTool({ name: 'get_course_file', arguments: { id: uploaded.body.id } })).isError, true);
     const account = await client.callTool({ name: 'my_account', arguments: {} });
     assert.equal(JSON.parse(account.content[0].text).id, student.body.account.id);
     const saved = await client.callTool({ name: 'record_learning', arguments: { statement: 'I practiced entropy balances today.', consent: true } });
