@@ -136,7 +136,11 @@ function chart(title, series, field, color) {
   if (current.length) segments.push(current);
   const paths = segments.map(segment => `<path d="${segment.join(' ')}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   const dots = visible.map(point => `<circle cx="${x(point.x)}" cy="${y(point.y).toFixed(1)}" r="3.5" fill="${color}"><title>${escapeHtml(point.date)}: ${point.y}</title></circle>`).join('');
-  return `<section class="panel chart-card"><h2>${title}</h2>
+  const recent = series.slice(-7).reduce((total, point) => total + (point[field] || 0), 0);
+  const previous = series.slice(-14, -7).reduce((total, point) => total + (point[field] || 0), 0);
+  const delta = series.length === 14 && previous ? Math.round((recent - previous) / previous * 100) : null;
+  return `<section class="panel chart-card"><div class="chart-title"><h2>${title}</h2>${delta === null ? '' :
+    `<span class="chart-delta">${delta > 0 ? '+' : ''}${delta}% vs prior 7 days</span>`}</div>
     <svg viewBox="0 0 620 165" role="img" aria-label="${title} over 14 days"><line x1="44" y1="128" x2="566" y2="128" stroke="#cad7dc"/>
     <text x="4" y="22" class="axis">${max}</text><text x="18" y="132" class="axis">0</text>${paths}${dots}
     <text x="44" y="153" class="axis">${escapeHtml(series[0]?.date || '')}</text><text x="490" y="153" class="axis">${escapeHtml(series.at(-1)?.date || '')}</text></svg>
@@ -158,21 +162,16 @@ function rankedBars(items, title, names = {}) {
     `<div><span>${escapeHtml(names[item.id] || item.id)}</span><strong>${item.count}</strong><i style="width:${Math.max(3, item.count / max * 100)}%"></i></div>`).join('')}</div>` :
     '<p class="muted">No activity yet.</p>'}</section>`;
 }
-function weeklyChange(recent, previous) {
-  if (!previous) return recent ? `${recent} in the past 7 days · none in the prior 7` : 'No activity in the past 14 days';
-  const delta = Math.round((recent - previous) / previous * 100);
-  return `${recent} in the past 7 days · ${previous} in the prior 7 · ${delta > 0 ? '+' : ''}${delta}%`;
-}
 function lessonComparison(items, title, showCourse = false) {
   const names = new Map([...(state.detail?.cards || []).map(card => [card.id, card.title]),
     ...(state.detail?.files || []).map(file => [file.id, file.name])]);
   const ranked = [...(items || [])].sort((a, b) => b.recent - a.recent || b.previous - a.previous).slice(0, 6);
   const max = Math.max(1, ...ranked.map(item => Math.max(item.recent, item.previous)));
-  return `<section class="panel lesson-panel"><div class="section-title"><div><h2>${escapeHtml(title)}</h2><p class="muted">Course content opened by students in the past 7 days and the 7 days before that.</p></div></div>
+  return `<section class="panel lesson-panel"><h2>${escapeHtml(title)}</h2>
     ${ranked.length ? `<div class="lesson-rows">${ranked.map(item => `<div class="lesson-row"><div class="lesson-name"><strong>${escapeHtml(item.title || names.get(item.id) || item.id)}</strong>
       ${showCourse ? `<small>${escapeHtml(item.course)}</small>` : ''}</div><div class="lesson-bars"><i style="width:${item.previous / max * 100}%"></i><i style="width:${item.recent / max * 100}%"></i></div>
       <span>${item.previous} → <strong>${item.recent}</strong></span></div>`).join('')}</div><p class="legend"><i></i> Prior 7 days <i></i> Past 7 days</p>` :
-      '<p class="muted">No lesson opens were recorded in either week. This chart will fill as students use Kelvin.</p>'}</section>`;
+      '<p class="muted">No opens in the last 14 days.</p>'}</section>`;
 }
 function activityMix(items) {
   const categories = [
@@ -187,7 +186,7 @@ function activityMix(items) {
   const total = counts.reduce((sum, item) => sum + item.count, 0); let cursor = 0;
   const gradient = counts.filter(item => item.count).map(item => { const start = cursor; cursor += item.count / total * 100;
     return `${item.color} ${start}% ${cursor}%`; }).join(', ');
-  return `<section class="panel mix-panel"><h2>How students used Kelvin</h2><p class="muted">Share of all recorded student tool calls in this view.</p>
+  return `<section class="panel mix-panel"><h2>How students used Kelvin</h2>
     ${total ? `<div class="mix-content"><div class="mix-donut" style="background:conic-gradient(${gradient})" role="img" aria-label="Tool usage shares"><div><strong>${total}</strong><small>calls</small></div></div>
       <div class="mix-legend">${counts.filter(item => item.count).map(item => `<div><i style="background:${item.color}"></i><span>${item.name}</span><strong>${Math.round(item.count / total * 100)}%</strong></div>`).join('')}</div></div>` :
       '<p class="muted">No student tool calls recorded yet.</p>'}</section>`;
@@ -209,14 +208,13 @@ function wireOverviewSelector() {
 }
 async function renderOverallActivity() {
   const body = document.querySelector('#workspace-body');
-  body.innerHTML = `<div class="section-title"><div><h2>Overview</h2><p class="muted">Kelvin activity across all courses over time.</p></div>${overviewSelector()}</div><p id="overview-loading" class="muted">Loading charts…</p>`;
+  body.innerHTML = `<div class="section-title"><h2>Overview <span class="period-label">Last 14 days</span></h2>${overviewSelector()}</div><p id="overview-loading" class="muted">Loading charts…</p>`;
   wireOverviewSelector();
   const data = await api('/api/admin/analytics');
   if (state.tab !== 'activity' || state.overviewCourseId) return;
   body.querySelector('#overview-loading')?.remove();
-  body.insertAdjacentHTML('beforeend', `<section class="panel insight-banner"><p class="eyebrow">Across all courses · last 14 days</p><h3>${escapeHtml(weeklyChange(data.weeks.recent, data.weeks.previous))}</h3>
-    <p>Student MCP requests. Use the lesson comparison to see which materials drew attention; a high count alone does not show whether students understood them.</p></section>
-    ${lessonComparison(data.lessonTrends, 'Which lessons are students opening?', true)}
+  if (data.demoData) body.querySelector('.section-title h2')?.insertAdjacentHTML('beforeend', '<span class="sample-badge">Demo data</span>');
+  body.insertAdjacentHTML('beforeend', `${lessonComparison(data.lessonTrends, 'Lessons and files opened', true)}
     <div class="chart-grid">${chart('Student requests by day', data.timeline, 'requests', '#247a82')}${activityMix(data.tools)}</div>
     <details class="more-detail"><summary>More course context</summary><div class="chart-grid">${chart('Saved reflections by day', data.timeline, 'reflections', '#ba7446')}${rankedBars(data.courses, 'Calls by course',
       Object.fromEntries(state.courses.map(course => [course.id, course.title])))}</div></details>`);
@@ -226,15 +224,12 @@ function renderActivity() {
     renderOverallActivity().catch(e => showError(e.message)); return;
   }
   const real = state.analytics, data = state.preview || state.account.role === 'sample' ? demoAnalytics() : real;
-  const sample = Boolean(data?.sample);
+  const sample = Boolean(data?.sample || data?.demoData);
   const body = document.querySelector('#workspace-body');
-  body.innerHTML = `<div class="section-title"><div><h2>Overview <span class="period-label">Last 14 days</span>${sample ? '<span class="sample-badge">Sample data</span>' : ''}</h2>
-    <p class="muted">${escapeHtml(state.detail?.course?.title || 'Course')} · requests, reflections, and learning trends.</p></div>
+  body.innerHTML = `<div class="section-title"><h2>Overview <span class="period-label">Last 14 days</span>${sample ? '<span class="sample-badge">Demo data</span>' : ''}</h2>
     ${state.account.role === 'sample' ? '' : overviewSelector()}</div>
     ${!data || data.suppressed ? `<div class="panel empty-state"><h2>No class activity to show yet</h2><p>Charts appear after five students use this course.</p></div>` :
-    `<section class="panel insight-banner"><p class="eyebrow">Course activity · last 14 days</p><h3>${escapeHtml(weeklyChange(data.timeline.slice(-7).reduce((n, d) => n + (d.requests || 0), 0), data.timeline.slice(0, 7).reduce((n, d) => n + (d.requests || 0), 0)))}</h3>
-      <p>Student requests to Kelvin. Opened content and saved reflections below show where to look next; they are not measures of mastery.</p></section>
-    ${lessonComparison(data.cardTrends, 'Which lessons are students opening?')}
+    `${lessonComparison(data.cardTrends, 'Lessons and files opened')}
     <div class="chart-grid">${chart('Student requests by day', data.timeline, 'requests', '#247a82')}${activityMix(data.tools)}</div>
     <div class="chart-grid">${comparison(data.questionTrends, 'Topics students searched')}${comparison(data.misconceptionTrends, 'Misconceptions tagged in reflections')}</div>
     <details class="more-detail"><summary>More learning context</summary><div class="chart-grid">${chart('Saved reflections by day', data.timeline, 'reflections', '#ba7446')}${comparison(data.topicTrends, 'Topics in saved reflections')}</div></details>

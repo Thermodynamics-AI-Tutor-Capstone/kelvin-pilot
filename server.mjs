@@ -274,7 +274,8 @@ function operatorOnly(req, res, next) {
 const pageNumber = value => Math.max(0, Math.min(100000, Number.parseInt(value, 10) || 0));
 app.get('/api/admin/overview', demoAccount, operatorOnly, async (_req, res) => res.json(await adminOverview()));
 app.get('/api/admin/analytics', demoAccount, operatorOnly, async (req, res) => {
-  try { return res.json(await adminAnalytics(String(req.query.courseId || ''))); }
+  try { return res.json({ ...await adminAnalytics(String(req.query.courseId || '')),
+    demoData: process.env.KELVIN_DEMO_DATA === '1' }); }
   catch (e) { return res.status(400).json({ error: e.message }); }
 });
 app.get('/api/admin/traffic', demoAccount, operatorOnly, (_req, res) => res.json(adminTraffic()));
@@ -473,7 +474,7 @@ app.put('/api/courses/:courseId/files/:fileId/move', demoAccount, requireCourse,
 });
 app.get('/api/courses/:courseId/analytics', demoAccount, requireCourse, async (req, res) =>
   ['instructor','operator','researcher'].includes(req.demoAccount.role) ? res.json({ ...await courseAnalytics(req.course.id, req.demoAccount.role === 'researcher' ? 5 : 1),
-    insight: await courseInsights(req.course.id) }) : res.status(403).json({ error: 'Professor account required' }));
+    insight: await courseInsights(req.course.id), demoData: process.env.KELVIN_DEMO_DATA === '1' }) : res.status(403).json({ error: 'Professor account required' }));
 app.get('/api/courses/:courseId/revisions', demoAccount, requireCourse, async (req, res) =>
   ['instructor','operator'].includes(req.demoAccount.role) ? res.json(await courseRevisions(req.course.id)) : res.status(403).json({ error: 'Instructor account required' }));
 app.post('/api/courses/:courseId/revisions', demoAccount, requireCourse, async (req, res) => {
