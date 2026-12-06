@@ -3,17 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kelvin | ME 300 course workspace</title>
-  <meta name="description" content="Course materials and learning activity for Kelvin's thermodynamics demo.">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <title>KELVIN | ME 300 course workspace</title>
+  <meta name="description" content="Course materials and learning activity in KELVIN's ME 300 course workspace.">
+  <link rel="preload" href="/landing/fonts/Roboto.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/landing/fonts/RobotoSlab.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/dashboard/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#app">Skip to course workspace</a>
   <div class="shell">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Kelvin home"><span class="brandmark">K</span><span>Kelvin <small>Course workspace</small></span></a>
-      <div class="top-right"><span id="identity" class="top-label"></span><button id="signout" class="quiet hidden" type="button">Sign out</button></div>
+      <a class="dashboard-university-brand" href="https://www.me.psu.edu/"><img src="/landing/assets/penn-state-mechanical-engineering.png" width="408" height="70" alt="Penn State College of Engineering | Mechanical Engineering"></a>
+      <a class="dashboard-wordmark" href="/" aria-label="KELVIN home"><img src="/landing/assets/kelvin-wordmark-v2.svg" width="438" height="80" alt="KELVIN AI"><span class="workspace-label">Course workspace</span></a>
+      <div class="top-right"><a class="dashboard-home-link" href="/">Back to KELVIN</a><span id="identity" class="top-label"></span><button id="signout" class="quiet hidden" type="button">Sign out</button></div>
     </header>
-    <main id="app" aria-live="polite"></main>
+    <main id="app" aria-live="polite" tabindex="-1"></main>
   </div>
   <script type="module" src="/dashboard/app.js"></script>
 </body>
