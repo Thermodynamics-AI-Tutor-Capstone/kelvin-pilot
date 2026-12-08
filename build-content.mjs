@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import YAML from 'yaml';
 
 const root = join(import.meta.dirname, 'agent');
@@ -9,7 +9,7 @@ function parse(path) {
   const text = readFileSync(path, 'utf8');
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
   if (!match) throw new Error(`Bad card: ${path}`);
-  return { ...YAML.parse(match[1]), body: match[2].trim() };
+  return { ...YAML.parse(match[1]), body: match[2].trim(), sourcePath: relative(import.meta.dirname, path) };
 }
 const cards = [];
 for (const kind of kinds) {

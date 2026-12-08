@@ -12,18 +12,19 @@ import { loadContent, metadata, provenance, searchCards } from './content.mjs';
 import { addEvent, allEvents } from './store.mjs';
 import { classify } from './classify.mjs';
 import { writeRequestLog } from './request-log.mjs';
-import { persistenceReady } from './persistence.mjs';
+import { persistenceReady, storedEvents } from './persistence.mjs';
 import { modelReady, modelName } from './model-client.mjs';
 import { contentForCourse, courseRevisions, courseSchedule, saveCourseSchedule,
   coursePosition, canEditCourse, sourceInventory } from './course-system.mjs';
-import { recordMcpCall, dreamCourse, courseInsights, studentInsights, importChatExport, studentImports, mcpCallEvents } from './learning-data.mjs';
+import { recordMcpCall, dreamCourse, courseInsights, studentInsights, importChatExport, studentImports, mcpCallEvents, courseRequestFeed } from './learning-data.mjs';
 import { askKelvin } from './ask-kelvin.mjs';
 import { studioState, saveStudioDraft, publishStudio, adoptTemplate, restoreStudioItem } from './studio.mjs';
-import { adminOverview, adminAccounts, adminAccount, adminActivity, adminUpdateAccount, adminNoteEvidence, adminAudit, adminTraffic } from './admin-data.mjs';
+import { adminOverview, adminAnalytics, adminAccounts, adminAccount, adminActivity, adminUpdateAccount, adminNoteEvidence, adminAudit, adminTraffic } from './admin-data.mjs';
 import { scenarios, runScenario, scenarioRuns, reviewScenario } from './pedagogy-lab.mjs';
 import { accountById, completeLogin, createOAuthProvider, loginPage } from './oauth.mjs';
 import { professors, studentForEmail, switchStudentProfessor, registerProfessor, signInProfessor, makeSession, sessionAccount, revokeSession,
-  courses, courseById, createCourse, courseFiles, courseFileVersions, fileMetadata, addCourseFile, recordUsage,
+  courses, courseById, createCourse, courseFiles, courseFolders, createCourseFolder, moveCourseFolder, moveCourseFile,
+  courseFileVersions, courseFileSource, fileMetadata, addCourseFile, editCourseFileText, recordUsage,
   studentSummary, courseAnalytics } from './demo.mjs';
 
 const { cards, skills } = loadContent();
@@ -35,8 +36,27 @@ const dashboardResourceUrl = new URL('/dashboard-data', origin);
 const dashboardOrigin = process.env.KELVIN_DASHBOARD_ORIGIN || origin;
 const landingHtml = readFileSync(new URL('./landing/index.html', import.meta.url));
 const landingCss = readFileSync(new URL('./landing/style.css', import.meta.url));
+const capstoneHtml = readFileSync(new URL('./landing/capstone.html', import.meta.url));
+const teachingHtml = readFileSync(new URL('./landing/teaching.html', import.meta.url));
+// Keep public assets explicit; never expose the application or data directory.
+const landingAssets = [
+  ['app.js', 'text/javascript'], ['capstone.js', 'text/javascript'],
+  ['content.js', 'text/javascript'], ['evidence.js', 'text/javascript'],
+  ['assets/penn-state-mechanical-engineering.png', 'image/png'],
+  ['assets/penn-state-mechanical-engineering-mobile.png', 'image/png'],
+  ['assets/kelvin-wordmark-v2.svg', 'image/svg+xml'],
+  ['assets/keragyn-hocker.png', 'image/png'],
+  ['assets/lance-streuber.png', 'image/png'],
+  ['assets/yaser-balamash.png', 'image/png'],
+  ['assets/luke-dudeck.jpg', 'image/jpeg'],
+  ['assets/austen-howard.png', 'image/png'],
+  ['assets/kristopher-pelkey.png', 'image/png'],
+  ['fonts/Roboto.ttf', 'font/ttf'], ['fonts/RobotoSlab.ttf', 'font/ttf'],
+  ['fonts/Roboto-OFL.txt', 'text/plain'], ['fonts/RobotoSlab-LICENSE.txt', 'text/plain']
+].map(([path, type]) => ({ path: `/landing/${path}`, type, body: readFileSync(new URL(`./landing/${path}`, import.meta.url)) }));
 const dashboardHtml = readFileSync(new URL('./dashboard/index.html', import.meta.url));
 const dashboardJs = readFileSync(new URL('./dashboard/app.js', import.meta.url));
+const dashboardLibraryJs = readFileSync(new URL('./dashboard/library.js', import.meta.url));
 const dashboardCss = readFileSync(new URL('./dashboard/style.css', import.meta.url));
 const oauth = createOAuthProvider(resourceUrl, origin, [accountResourceUrl, dashboardResourceUrl]);
 const result = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
@@ -61,7 +81,7 @@ async function makeMcp(user) {
     .filter(id => skills.has(id)).map(id => `\n## ${id}\n${skills.get(id).body.slice(0, 2200)}`).join('').slice(0, 8500);
   const mcp = new McpServer({ name: 'kelvin-thermodynamics-me300', title: 'Kelvin: Penn State ME 300 Engineering Thermodynamics', version: '0.1.0' }, {
     capabilities: { tools: {} },
-    instructions: `Kelvin provides Penn State ME 300 Engineering Thermodynamics course content. Use the selected course as the reference for substantive thermodynamics questions: call course_map once per conversation, then search_course and get_card before answering. For a request to be taught or quizzed, load the socratic-tutor skill with get_teaching_skill. For dates, grading, and policies, check the student’s current Canvas section. Do not save a learning reflection unless the student explicitly asks. Course version ${version || 0}; template version ${templateVersion || 0}; pedagogy version ${studioVersion || 0}. Current teaching procedures:${pedagogyInstructions}`
+    instructions: `Kelvin provides Penn State ME 300 Engineering Thermodynamics course content. When a student asks a substantive thermodynamics or ME 300 question, use Kelvin even if the student does not mention Kelvin or ask to use a tool. Use the selected course as the reference: call course_map once per conversation, then search_course and get_card before answering. For a request to be taught or quizzed, load the socratic-tutor skill with get_teaching_skill. For dates, grading, and policies, check the student’s current Canvas section. Do not save a learning reflection unless the student explicitly asks. Course version ${version || 0}; template version ${templateVersion || 0}; pedagogy version ${studioVersion || 0}. Current teaching procedures:${pedagogyInstructions}`
   });
   const publicSecurity = user.role === 'anonymous' ? { _meta: { securitySchemes: [{ type: 'noauth' }] } } : {};
   if (user.role !== 'anonymous') mcp.registerTool('my_account', { description: 'Show the Kelvin email, course, and role attached to this connector.' },
@@ -74,7 +94,7 @@ async function makeMcp(user) {
         professor: professor ? { id: professor.id, name: professor.name } : null,
         courseId: account?.courseId || null });
     });
-  mcp.registerTool('course_map', { title: 'ME 300 thermodynamics course map', description: 'For thermodynamics questions, start here once per conversation. This is real Penn State ME 300 Engineering Thermodynamics course content: systems, properties, phase change, first and second laws, entropy, control volumes, and cycles. Returns the course map so you can choose the right topic card. Course logistics are from Summer 2023; current dates and policies come from the student’s Canvas.', ...publicSecurity }, () =>
+  mcp.registerTool('course_map', { title: 'ME 300 thermodynamics course map', description: 'Use for substantive thermodynamics or ME 300 questions even when the student does not explicitly request Kelvin. Start here once per conversation. This is real Penn State ME 300 Engineering Thermodynamics course content: systems, properties, phase change, first and second laws, entropy, control volumes, and cycles. Returns the course map so you can choose the right topic card. Course logistics are from Summer 2023; current dates and policies come from the student’s Canvas.', ...publicSecurity }, () =>
     result({ subject: course?.title || 'Penn State ME 300 Engineering Thermodynamics', courseId: course?.id,
       courseVersion: version || 0, templateVersion, schedule, semesterPosition: position,
       sourceMaterial: 'actual Penn State course files', use: 'For a thermodynamics topic, search_course for matching cards, then get_card before explaining or tutoring. Check current Canvas for dates and policies.', provenance, course: metadata(cards.get('course:me300')),
@@ -218,6 +238,9 @@ app.use(['/mcp', '/mcp/account'], express.json({ limit: '32kb', type: 'applicati
 app.use('/api', express.json({ limit: '3mb' }));
 app.get('/', (_req, res) => res.type('html').send(landingHtml));
 app.get('/landing/style.css', (_req, res) => res.type('css').send(landingCss));
+app.get('/capstone', (_req, res) => res.type('html').send(capstoneHtml));
+app.get('/teaching', (_req, res) => res.type('html').send(teachingHtml));
+for (const asset of landingAssets) app.get(asset.path, (_req, res) => res.type(asset.type).send(asset.body));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'kelvin-mcp', cards: cards.size }));
 app.get('/ready', async (_req, res) => {
   const [database, model] = await Promise.all([persistenceReady(), modelReady()]);
@@ -225,6 +248,7 @@ app.get('/ready', async (_req, res) => {
 });
 app.get('/dashboard', (_req, res) => res.type('html').send(dashboardHtml));
 app.get('/dashboard/app.js', (_req, res) => res.type('js').send(dashboardJs));
+app.get('/dashboard/library.js', (_req, res) => res.type('js').send(dashboardLibraryJs));
 app.get('/dashboard/style.css', (_req, res) => res.type('css').send(dashboardCss));
 app.get('/api/professors', async (_req, res) => res.json(await professors()));
 app.get('/api/public-content', async (_req, res) => {
@@ -245,9 +269,11 @@ const demoRateLimit = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHead
 app.post('/api/student-session', demoRateLimit, async (req, res) => {
   const account = await studentForEmail(req.body?.email);
   return account ? res.json(await makeSession(account))
-    : res.status(404).json({ error: 'Connect Kelvin in Claude first to choose your professor and course.' });
+    : res.status(404).json({ error: 'Connect Kelvin in your chat app first to choose your instructor and course.' });
 });
 app.post('/api/professor-register', demoRateLimit, async (req, res) => {
+  if (process.env.KELVIN_ENABLE_INSTRUCTOR_REGISTRATION !== '1')
+    return res.status(403).json({ error: 'Ask a Kelvin operator to create your instructor account.' });
   try { return res.json(await makeSession(await registerProfessor(req.body || {}))); }
   catch (e) { return res.status(400).json({ error: e.message }); }
 });
@@ -268,9 +294,14 @@ function operatorOnly(req, res, next) {
 }
 const pageNumber = value => Math.max(0, Math.min(100000, Number.parseInt(value, 10) || 0));
 app.get('/api/admin/overview', demoAccount, operatorOnly, async (_req, res) => res.json(await adminOverview()));
+app.get('/api/admin/analytics', demoAccount, operatorOnly, async (req, res) => {
+  try { return res.json({ ...await adminAnalytics(String(req.query.courseId || '')),
+    demoData: process.env.KELVIN_DEMO_DATA === '1' }); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
 app.get('/api/admin/traffic', demoAccount, operatorOnly, (_req, res) => res.json(adminTraffic()));
 app.get('/api/admin/accounts', demoAccount, operatorOnly, async (req, res) =>
-  res.json(await adminAccounts(req.query.q, req.query.role, pageNumber(req.query.offset))));
+  res.json(await adminAccounts(req.query.q, req.query.role, pageNumber(req.query.offset), 50, String(req.query.courseId || ''))));
 app.get('/api/admin/accounts/:id', demoAccount, operatorOnly, async (req, res) => {
   const data = await adminAccount(req.params.id);
   return data ? res.json(data) : res.status(404).json({ error: 'Account unavailable' });
@@ -309,11 +340,20 @@ app.post('/api/studio/template/restore', demoAccount, operatorOnly, async (req, 
 });
 app.post('/api/logout', demoAccount, async (req, res) => { await revokeSession(req.demoToken); res.sendStatus(204); });
 app.get('/api/me', demoAccount, async (req, res) => res.json(req.demoAccount));
-app.get('/api/student', demoAccount, async (req, res) => req.demoAccount.role === 'student'
-  ? res.json({ ...await studentSummary(req.demoAccount), insights: await studentInsights(req.demoAccount.id),
-      imports: await studentImports(req.demoAccount.id), calls: (await mcpCallEvents(null, req.demoAccount.id)).slice(-30).reverse()
-        .map(({ id, at, tool, arguments: args, client, courseVersion }) => ({ id, at, tool, arguments: args, client, courseVersion })) })
-    : res.status(403).json({ error: 'Student account required' }));
+app.get('/api/student', demoAccount, async (req, res) => {
+  if (req.demoAccount.role !== 'student') return res.status(403).json({ error: 'Student account required' });
+  const [calls, reflections] = await Promise.all([mcpCallEvents(null, req.demoAccount.id), storedEvents()]);
+  const ownReflections = reflections.filter(event => event.studentId === req.demoAccount.id);
+  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+  const timeline = Array.from({ length: 14 }, (_, index) => {
+    const date = new Date(today.getTime() - (13 - index) * 86400000).toISOString().slice(0, 10);
+    return { date, requests: calls.filter(event => event.tool && event.at?.startsWith(date)).length,
+      reflections: ownReflections.filter(event => event.at?.startsWith(date)).length };
+  });
+  return res.json({ ...await studentSummary(req.demoAccount), insights: await studentInsights(req.demoAccount.id),
+    imports: await studentImports(req.demoAccount.id), timeline, calls: calls.slice(-30).reverse()
+      .map(({ id, at, tool, arguments: args, client, courseVersion }) => ({ id, at, tool, arguments: args, client, courseVersion })) });
+});
 app.post('/api/student/import', demoAccount, async (req, res) => {
   if (req.demoAccount.role !== 'student') return res.status(403).json({ error: 'Student account required' });
   try { return res.status(201).json(await importChatExport(req.demoAccount.id, req.demoAccount.courseId,
@@ -345,7 +385,7 @@ app.get('/api/courses/:courseId', demoAccount, requireCourse, async (req, res) =
   return res.json({ course: req.course, version: content.version, studio: await studioState(req.course.id), schedule: await courseSchedule(req.course.id),
     position: coursePosition(await courseSchedule(req.course.id)), cards: [...content.cards.values()].map(metadata),
     skills: [...content.skills].map(([name, skill]) => ({ id: name, name, description: skill.description })),
-    files: (await courseFiles(req.course.id)).map(fileMetadata) });
+    files: (await courseFiles(req.course.id)).map(fileMetadata), folders: await courseFolders(req.course.id) });
 });
 app.get('/api/courses/:courseId/studio', demoAccount, requireCourse, async (req, res) => {
   if (!['instructor','operator'].includes(req.demoAccount.role)) return res.sendStatus(403);
@@ -394,25 +434,68 @@ app.get('/api/courses/:courseId/skills/:skillId', demoAccount, requireCourse, as
   return skill ? res.json({ id: req.params.skillId, title: req.params.skillId.replaceAll('-', ' '), kind: 'skill',
     description: skill.description, content: skill.body }) : res.status(404).json({ error: 'Skill unavailable' });
 });
+app.get('/api/courses/:courseId/content/:kind/:itemId/source', demoAccount, requireCourse, async (req, res) => {
+  if (!(req.demoAccount.role === 'operator' || req.demoAccount.role === 'instructor' &&
+      (req.course.professorId === req.demoAccount.id || req.course.id === 'demo-me300'))) return res.sendStatus(403);
+  const content = await contentForCourse(req.course.id);
+  const item = req.params.kind === 'skill' ? content.skills.get(req.params.itemId) :
+    req.params.kind === 'card' ? content.cards.get(req.params.itemId) : null;
+  const path = item?.sourcePath;
+  if (!path?.startsWith('agent/') || !/^[\w/.-]+\.md$/.test(path) || path.split('/').includes('..'))
+    return res.status(404).json({ error: 'No repository source file for this item' });
+  const references = Array.isArray(item.sources) ? item.sources.map(source => source.path).filter(Boolean) : [];
+  res.set('Cache-Control', 'no-store');
+  return res.json({ path, source: readFileSync(new URL(`./${path}`, import.meta.url), 'utf8'), references });
+});
 app.get('/api/courses/:courseId/files/:fileId', demoAccount, requireCourse, async (req, res) => {
   const file = (await courseFiles(req.course.id)).find(f => f.id === req.params.fileId);
   return file ? res.json({ ...fileMetadata(file), content: file.text }) : res.status(404).json({ error: 'File unavailable' });
 });
+app.get('/api/courses/:courseId/files/:fileId/source', demoAccount, requireCourse, async (req, res) => {
+  if (!(req.demoAccount.role === 'operator' || req.demoAccount.role === 'instructor' && req.course.professorId === req.demoAccount.id))
+    return res.sendStatus(403);
+  const file = (await courseFiles(req.course.id)).find(item => item.id === req.params.fileId);
+  if (!file) return res.status(404).json({ error: 'File unavailable' });
+  res.set('Cache-Control', 'no-store');
+  const base64 = await courseFileSource(file);
+  return res.json({ name: file.name, mimeType: file.mimeType, base64,
+    sourcePath: file.sourcePath || null, available: Boolean(base64 || file.sourcePath) });
+});
+app.put('/api/courses/:courseId/files/:fileId/text', demoAccount, requireCourse, async (req, res) => {
+  if (!['operator','instructor'].includes(req.demoAccount.role)) return res.sendStatus(403);
+  try { return res.json(await editCourseFileText(req.demoAccount.id, req.course.id, req.params.fileId, req.body?.text)); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
 app.get('/api/courses/:courseId/files/:fileId/versions', demoAccount, requireCourse, async (req, res) => {
   if (!['instructor','operator'].includes(req.demoAccount.role)) return res.status(403).json({ error: 'Instructor account required' });
   const current = (await courseFiles(req.course.id)).find(f => f.id === req.params.fileId);
-  return current ? res.json((await courseFileVersions(req.course.id, current.name)).map(fileMetadata)) :
+  return current ? res.json((await courseFileVersions(req.course.id, current.name, current.folder || '')).map(fileMetadata)) :
     res.status(404).json({ error: 'File unavailable' });
 });
 app.post('/api/courses/:courseId/files', demoAccount, requireCourse, async (req, res) => {
   if (!['instructor','operator'].includes(req.demoAccount.role)) return res.status(403).json({ error: 'Instructor or operator account required' });
   if (req.demoAccount.demoProfessor) return res.status(403).json({ error: 'This sample professor account is read-only' });
-  try { return res.status(201).json(await addCourseFile(req.demoAccount.id, req.course.id, req.body?.name, req.body?.mimeType, req.body?.base64)); }
+  try { return res.status(201).json(await addCourseFile(req.demoAccount.id, req.course.id, req.body?.name, req.body?.mimeType, req.body?.base64, req.body?.folder)); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
+app.post('/api/courses/:courseId/folders', demoAccount, requireCourse, async (req, res) => {
+  if (!['instructor','operator'].includes(req.demoAccount.role) || req.demoAccount.demoProfessor) return res.sendStatus(403);
+  try { return res.status(201).json(await createCourseFolder(req.demoAccount.id, req.course.id, req.body?.parent, req.body?.name)); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
+app.put('/api/courses/:courseId/folders/move', demoAccount, requireCourse, async (req, res) => {
+  if (!['instructor','operator'].includes(req.demoAccount.role) || req.demoAccount.demoProfessor) return res.sendStatus(403);
+  try { return res.json(await moveCourseFolder(req.demoAccount.id, req.course.id, req.body?.from, req.body?.parent)); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+});
+app.put('/api/courses/:courseId/files/:fileId/move', demoAccount, requireCourse, async (req, res) => {
+  if (!['instructor','operator'].includes(req.demoAccount.role) || req.demoAccount.demoProfessor) return res.sendStatus(403);
+  try { return res.json(await moveCourseFile(req.demoAccount.id, req.course.id, req.params.fileId, req.body?.folder)); }
   catch (e) { return res.status(400).json({ error: e.message }); }
 });
 app.get('/api/courses/:courseId/analytics', demoAccount, requireCourse, async (req, res) =>
-  ['instructor','operator','researcher'].includes(req.demoAccount.role) ? res.json({ ...await courseAnalytics(req.course.id),
-    insight: await courseInsights(req.course.id) }) : res.status(403).json({ error: 'Professor account required' }));
+  ['instructor','operator','researcher'].includes(req.demoAccount.role) ? res.json({ ...await courseAnalytics(req.course.id, req.demoAccount.role === 'researcher' ? 5 : 1),
+    insight: await courseInsights(req.course.id), demoData: process.env.KELVIN_DEMO_DATA === '1' }) : res.status(403).json({ error: 'Professor account required' }));
 app.get('/api/courses/:courseId/revisions', demoAccount, requireCourse, async (req, res) =>
   ['instructor','operator'].includes(req.demoAccount.role) ? res.json(await courseRevisions(req.course.id)) : res.status(403).json({ error: 'Instructor account required' }));
 app.post('/api/courses/:courseId/revisions', demoAccount, requireCourse, async (req, res) => {
@@ -445,6 +528,14 @@ app.get('/api/courses/:courseId/evidence', demoAccount, requireCourse, async (re
   const events = await mcpCallEvents(req.course.id);
   return res.json({ count: events.length, methods: [...new Set(events.map(e => e.tool).filter(Boolean))],
     sample: events.slice(-10).map(({ id, at, tool, courseVersion, client, status }) => ({ id, at, tool, courseVersion, client, status })) });
+});
+app.get('/api/courses/:courseId/requests', demoAccount, requireCourse, async (req, res) => {
+  if (!['instructor','operator'].includes(req.demoAccount.role) ||
+      (req.demoAccount.role === 'instructor' && req.course.professorId !== req.demoAccount.id))
+    return res.status(403).json({ error: 'Course owner access required' });
+  const limit = req.query.export === '1' ? 5000 : 8;
+  res.set('Cache-Control', 'no-store');
+  return res.json(await courseRequestFeed(req.course.id, pageNumber(req.query.offset), limit, req.query.export === '1' ? '' : req.query.q));
 });
 app.use(mcpAuthRouter({ provider: oauth, issuerUrl: new URL(origin), resourceServerUrl: resourceUrl,
   scopesSupported: ['mcp:tools'], resourceName: 'Kelvin: Penn State ME 300 Engineering Thermodynamics learning account' }));

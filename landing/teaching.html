@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="See how KELVIN uses evidence from the current attempt to interpret eight possible learning needs, choose support, and adjust as the student responds.">
+  <title>The decision-making tree | KELVIN</title>
+  <link rel="preload" href="/landing/fonts/Roboto.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/landing/fonts/RobotoSlab.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/landing/style.css">
+  <script src="/landing/app.js" type="module"></script>
+</head>
+<body class="teaching-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="university-masthead">
+    <div class="wrap">
+      <a class="university-brand" href="https://www.me.psu.edu/">
+        <picture>
+          <source media="(max-width: 480px)" srcset="/landing/assets/penn-state-mechanical-engineering-mobile.png" width="307" height="151">
+          <img src="/landing/assets/penn-state-mechanical-engineering.png" width="408" height="70" alt="Penn State College of Engineering | Mechanical Engineering">
+        </picture>
+      </a>
+    </div>
+  </div>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="university-brand header-university-brand" href="https://www.me.psu.edu/">
+        <img src="/landing/assets/penn-state-mechanical-engineering.png" width="408" height="70" alt="Penn State College of Engineering | Mechanical Engineering">
+      </a>
+      <a class="header-wordmark" href="/" aria-label="KELVIN home"><img src="/landing/assets/kelvin-wordmark-v2.svg" width="438" height="80" alt="KELVIN AI"></a>
+      <nav class="primary-nav" aria-label="Main navigation"><a href="/">Kelvin</a><a href="/#connect">Connect</a><a href="/teaching" aria-current="page">Teaching</a><a href="/capstone">Capstone</a></nav>
+      <a class="button button-small dashboard-link" href="/dashboard">Open dashboard</a>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section id="teaching-logic" class="section teaching-section" aria-labelledby="teaching-title">
+      <div class="wrap">
+        <div class="section-heading two-column-heading">
+          <div><p class="eyebrow">The teaching approach</p><h1 id="teaching-title">The decision-making tree of KELVIN.</h1></div>
+          <p>KELVIN helps your AI assistant interpret the difficulty in your current work, choose a useful teaching move, and adjust from your next response. Each interpretation stays tentative and tied to the task.</p>
+        </div>
+        <div class="teaching-tree" role="group" aria-label="KELVIN teaching flow">
+          <div class="teaching-root"><span class="small-label">Start with the current request</span><h2>Your question + your work</h2><p>Use relevant ME 300 evidence, problem conditions, and the conversation available.</p></div>
+          <div class="teaching-routes">
+            <article class="teaching-route"><span class="small-label">A fact or explanation</span><h3>Answer directly.</h3><p>Give the requested explanation or lookup. Keep course assessment boundaries in view.</p></article>
+            <article class="teaching-route teaching-route-adaptive"><span class="small-label">Learning or problem help</span><h3>Assess the obstacle.</h3><p>Use the student’s attempt to identify what is getting in the way. Choose and adjust support from the evidence.</p><a href="#teaching-examples">Explore the eight needs <span aria-hidden="true">↓</span></a></article>
+            <article class="teaching-route"><span class="small-label">An explicit request for guided questions or a quiz</span><h3>Ask, then listen.</h3><p>Use Socratic questioning when requested: one question at a time, with feedback that follows the student’s reasoning.</p></article>
+          </div>
+        </div>
+        <div class="decision-assessment" role="group" aria-label="How KELVIN interprets the current difficulty">
+          <article><span class="small-label">01 · Observe</span><h3>Read the evidence.</h3><p>Inspect the goal, actual attempt, problem conditions, and available conversation. Track help already given and what the student demonstrated independently or after support.</p></article>
+          <article><span class="small-label">02 · Interpret</span><h3>Check only what is unclear.</h3><p>If plausible explanations would need different help, ask one focused question or request the relevant line of work. When the evidence is sufficient, help immediately.</p></article>
+          <article><span class="small-label">03 · Support</span><h3>Find the first obstacle that matters.</h3><p>Choose an initial move for the earliest difficulty affecting the task. Needs can overlap; missing information or unclear instructions may explain a stalled attempt.</p></article>
+        </div>
+        <div id="teaching-examples" class="teaching-detail-layout">
+          <div class="teaching-examples">
+            <p class="small-label">Eight possible needs</p><h2>What is getting in the way?</h2><p class="teaching-intro">These are working interpretations of the current attempt. Open a need to see the evidence and a possible first teaching move.</p>
+            <div class="teaching-situations">
+              <details><summary><span><small>01 · Recognizing the situation</small><strong>Knows the relation. Unsure when it applies.</strong></span><span class="expand-icon" aria-hidden="true"></span></summary><div><p><strong>Evidence:</strong> The student recalls a relation but cannot establish whether its conditions hold.</p><p class="teaching-example"><span>Initial move</span>Highlight a relevant condition or contrast two cases, then let the student choose the applicable model.</p></div></details>
+              <details><summary><span><small>02 · Conceptual understanding</small><strong>The equation has lost its meaning.</strong></span><span class="expand-icon" aria-hidden="true"></span></summary><div><p><strong>Evidence:</strong> A term is used inconsistently, or the student cannot connect the relation to the physical idea.</p><p class="teaching-example"><span>Initial move</span>Connect a quantity, diagram, and concrete example. Introduce a missing idea before asking the student to apply it.</p></div></details>
+              <details><summary><span><small>03 · Procedural support</small><strong>The approach works. One step does not.</strong></span><span class="expand-icon" aria-hidden="true"></span></summary><div><p><strong>Evidence:</strong> A sound approach contains a local execution error, such as a unit conversion or calculation slip.</p><p class="teaching-example"><span>Initial move</span>Point to that step. Offer a cue or model the step as needed while preserving the correct reasoning.</p></div></details>
+              <details><summary><span><small>04 · Strategic support</small><strong>The pieces are there. The route is missing.</strong></span><span class="expand-icon" aria-hidden="true"></span></summary><div><p><strong>Evidence:</strong> The student has the relevant ideas but cannot organize them into a path through the problem.</p><p class="teaching-example"><span>Initial move</span>Plan one subgoal together, identify what is known and missing, then return the next decision to the student.</p></div></details>
+              <details><summary><span><small>05 · Access to existing knowledge</small><strong>A small cue brings the idea back.</strong></span><span class="expand-icon" aria-hidden="true"></span></summary><div><p><strong>Evidence:</strong> After a brief cue, the student retrieves or applies a relevant idea they already know.</p><p class="teaching-example"><span>Initial move</span>Use the cue and continue from that foothold. Reserve a fuller explanation for evidence that it is needed.</p></div></details>
+              <details><summary><span><small>06 · Conceptual change</small><strong>A stated belief conflicts with the evidence.</strong></span><span class="expand-icon" aria-hidden="true"></span></summary><div><p><strong>Evidence:</strong> The student endorses a specific incorrect belief or makes incompatible predictions. A statement in the problem is not automatically their belief.</p><p class="teaching-example"><span>Initial move</span>Clarify ambiguity, contrast the claim with a relevant case, and rebuild the connection or model that needs revision.</p></div></details>
+              <details><summary><span><small>07 · Evaluation of reasoning</small><strong>The result needs a physical check.</strong></span><span class="expand-icon" aria-hidden="true"></span></summary><div><p><strong>Evidence:</strong> Equations are used without checking their conditions, supporting evidence, or implications.</p><p class="teaching-example"><span>Initial move</span>Connect one term to its physical meaning, test an assumption, or compare the prediction with a useful limiting case.</p></div></details>
+              <details><summary><span><small>08 · Manageable task demand</small><strong>Too much is being handled at once.</strong></span><span class="expand-icon" aria-hidden="true"></span></summary><div><p><strong>Evidence:</strong> The student explicitly reports overload or repeatedly loses track of the subgoal.</p><p class="teaching-example"><span>Initial move</span>Narrow the task and provide a concrete starting point. Treat the immediate task demand separately from assumptions about ability.</p></div></details>
+            </div>
+          </div>
+          <aside class="teaching-feedback" aria-labelledby="teaching-feedback-title">
+            <p class="small-label">04 · Check and adjust</p><h2 id="teaching-feedback-title">The next response<br> changes the support.</h2>
+            <ol>
+              <li><strong>Understanding is still weak.</strong><p>Explain more explicitly, model a step, or narrow the task. Revise the working interpretation when new evidence contradicts it.</p></li>
+              <li><strong>Some reasoning is sound.</strong><p>Preserve what works and target the remaining gap. Adjust support locally.</p></li>
+              <li><strong>The step is independently justified.</strong><p>Fade the help and hand back the next decision.</p></li>
+              <li><strong>The answer is correct after a hint.</strong><p>Treat it as assisted performance. A later step with less help can show independence; a changed case can check transfer.</p></li>
+            </ol>
+            <p class="teaching-loop"><span aria-hidden="true">↺</span> Observe → interpret → support → check → adjust</p>
+          </aside>
+        </div>
+        <details class="decision-method-note"><summary>What this tree represents</summary><div><p>This approach is called <strong>contingent scaffolding</strong>: support follows the evidence and changes as the student responds. It guides the connected AI’s judgment; the eight needs are design heuristics, not a validated diagnostic classifier or a permanent learner label.</p><p>There is no fixed failure count or hint ladder. Ordinary replies aim for 40–70 words, at most 100, with one teaching move and at most one question. Explicitly requested depth or a permitted walkthrough can be longer. Course assessment restrictions still apply.</p><p>The interpretation uses only available conversation history. This policy does not create a mastery score or persistent learner profile. Dashboard topic trends are a separate view of MCP activity.</p></div></details>
+        <div class="teaching-foundation"><p><strong>Course evidence shapes the teaching move.</strong> KELVIN retrieves the relevant thermodynamics material and subject guidance for the current obstacle, from assumptions and properties to energy balances, entropy, cycles, and solution checks.</p><p><strong>Read the method.</strong> This explanation follows KELVIN’s <a href="https://github.com/Thermodynamics-AI-Tutor-Capstone/kelvin-mcp/blob/2c0c4f9104557a947eda37e690599fda6add97c5/agent/skills/pedagogical-decision-making/SKILL.md">pedagogical decision-making policy</a>. The next move depends on the request and evidence; a completed explanation does not automatically become a quiz.</p></div>
+        <div class="teaching-actions actions"><a class="button button-light" href="/#connect">Connect KELVIN</a><a class="text-link" href="/#how-it-works">See the learning loop</a></div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="wrap"><div class="footer-top"><a class="wordmark" href="/">KELVIN</a><p>A course companion.<br> A Penn State engineering capstone.</p><nav aria-label="Footer navigation"><a href="/#connect">Connect</a><a href="/teaching">How Kelvin teaches</a><a href="/capstone">Capstone</a><a href="/dashboard">Dashboard</a><a href="https://github.com/Thermodynamics-AI-Tutor-Capstone/kelvin-pilot">GitHub</a></nav></div><div class="footer-bottom"><span>Engineering Thermodynamics · ME 300</span><span>Pilot in development · Fall 2026</span></div></div></footer>
+</body>
+</html>
