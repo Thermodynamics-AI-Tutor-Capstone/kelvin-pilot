@@ -118,7 +118,7 @@ test('canonical MCP requires email OAuth, serves course content, and logs safe u
     assert.equal((await metadata.json()).resource, `${base}/mcp`);
     const student = await connect(base, 'student-one@psu.edu');
     assert.match(student.getServerVersion().title, /Engineering Thermodynamics/);
-    assert.match(student.getInstructions(), /thermodynamics questions.*course_map.*search_course.*get_card/i);
+    assert.match(student.getInstructions(), /thermodynamics or ME 300 question.*does not mention Kelvin.*course_map.*search_course.*get_card/i);
     const tools = (await student.listTools()).tools;
     for (const name of ['course_map', 'search_course', 'get_card']) assert.match(tools.find(t => t.name === name).description, /thermodynamics/i);
     assert.doesNotMatch(student.getInstructions(), /sample|placeholder|unverified/i);
