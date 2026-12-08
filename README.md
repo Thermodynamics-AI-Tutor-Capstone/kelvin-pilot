@@ -1,5 +1,7 @@
 # Kelvin pilot for the GB10
 
+**Editing the website?** Start with the [teammate website editing guide](docs/WEBSITE-EDITING.md) for local setup, the file map, design conventions, and the branch/PR workflow. The current website refresh is on `codex/landing-page-refresh`.
+
 This is the GB10 deployment repository for Kelvin. It was copied from the [Vercel demo](https://github.com/Thermodynamics-AI-Tutor-Capstone/kelvin-mcp), but it has its own code, database, model connection, and release process. Changes here do not deploy the demo.
 
 Kelvin serves a public landing page at `https://kelvin.me.psu.edu/`, the student MCP at `https://kelvin.me.psu.edu/mcp`, and the student and professor dashboard at `https://kelvin.me.psu.edu/dashboard`. Gary's NGINX container handles HTTPS and forwards requests to the Kelvin container. Docker Compose runs Kelvin and a private PostgreSQL database. Kelvin sends model requests to the GB10's shared Ollama service at `http://ollama:11434`. Qdrant is not needed for this version.

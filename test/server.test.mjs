@@ -70,13 +70,47 @@ test('canonical MCP requires email OAuth, serves course content, and logs safe u
     const home = await fetch(base);
     assert.equal(home.status, 200);
     const page = await home.text();
-    assert.match(page, /Bring your course into your AI conversation/);
+    assert.match(page, /id="how-it-works"/);
+    assert.doesNotMatch(page, /id="teaching-logic"/);
+    assert.doesNotMatch(page.replace(/<[^>]*>/g, ' '), /Bring your course into\s+your AI conversation/);
+    assert.ok(page.indexOf('id="how-it-works"') < page.indexOf('id="connect"'));
     assert.match(page, /What is an MCP server/);
     assert.match(page, /ChatGPT/);
     assert.match(page, /Gemini/);
     assert.match(page, /href="\/dashboard"/);
     assert.match(page, /https:\/\/kelvin\.me\.psu\.edu\/mcp/);
     assert.equal((await fetch(`${base}/landing/style.css`)).status, 200);
+    assert.match(page, /href="\/capstone"/);
+    assert.match(page, /href="\/teaching"/);
+    const teaching = await fetch(`${base}/teaching`);
+    assert.equal(teaching.status, 200);
+    assert.match(teaching.headers.get('content-type'), /html/);
+    const teachingPage = await teaching.text();
+    assert.match(teachingPage, /The decision-making/);
+    assert.match(teachingPage, /Socratic/);
+    assert.match(teachingPage, /Assess the obstacle/);
+    assert.match(teachingPage, /href="\/#connect"/);
+    const capstone = await fetch(`${base}/capstone`);
+    assert.equal(capstone.status, 200);
+    const capstonePage = await capstone.text();
+    assert.match(capstonePage, /Deliverable 3/);
+    assert.match(capstonePage, /Deliverable 2/);
+    assert.match(capstonePage, /Penn State team access required/);
+    assert.match(capstonePage, /Earlier capstone prototype/);
+    for (const path of ['app.js', 'capstone.js', 'content.js', 'evidence.js']) {
+      const asset = await fetch(`${base}/landing/${path}`);
+      assert.equal(asset.status, 200, path);
+      assert.match(asset.headers.get('content-type'), /javascript/, path);
+    }
+    for (const path of ['Roboto.ttf', 'RobotoSlab.ttf']) {
+      const font = await fetch(`${base}/landing/fonts/${path}`);
+      assert.equal(font.status, 200, path);
+      assert.match(font.headers.get('content-type'), /font\/ttf/, path);
+      assert.ok((await font.arrayBuffer()).byteLength > 1000, path);
+    }
+    assert.equal((await fetch(`${base}/landing/server.mjs`)).status, 404);
+    assert.equal((await fetch(`${base}/landing/.env`)).status, 404);
+    assert.equal((await fetch(`${base}/dashboard`)).status, 200);
     const denied = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(denied.status, 401);
     assert.match(denied.headers.get('www-authenticate'), /resource_metadata/);

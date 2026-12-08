@@ -2,70 +2,121 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7f6">
-  <meta name="description" content="Connect Kelvin's Penn State ME 300 course tools to your AI assistant.">
-  <title>Kelvin | Connect your AI assistant to ME 300</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Your ME 300 tutor, right where you already use AI. Connect KELVIN to your preferred AI assistant and explore the capstone research.">
+  <title>KELVIN | Your ME 300 tutor</title>
+  <link rel="preload" href="/landing/fonts/Roboto.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/landing/fonts/RobotoSlab.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/landing/style.css">
+  <script src="/landing/app.js" type="module"></script>
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="Kelvin home"><span class="brandmark" aria-hidden="true">K</span><span>Kelvin</span></a>
-    <nav aria-label="Main navigation"><a class="nav-link" href="#how-it-works">How it works</a><a class="nav-link" href="#connect">Connect</a><a class="nav-button" href="/dashboard">Open dashboard</a></nav>
+<body class="home-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="university-masthead">
+    <div class="wrap">
+      <a class="university-brand" href="https://www.me.psu.edu/">
+        <picture>
+          <source media="(max-width: 480px)" srcset="/landing/assets/penn-state-mechanical-engineering-mobile.png" width="307" height="151">
+          <img src="/landing/assets/penn-state-mechanical-engineering.png" width="408" height="70" alt="Penn State College of Engineering | Mechanical Engineering">
+        </picture>
+      </a>
+    </div>
+  </div>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="university-brand header-university-brand" href="https://www.me.psu.edu/">
+        <img src="/landing/assets/penn-state-mechanical-engineering.png" width="408" height="70" alt="Penn State College of Engineering | Mechanical Engineering">
+      </a>
+      <a class="header-wordmark" href="/" aria-label="KELVIN home"><img src="/landing/assets/kelvin-wordmark-v2.svg" width="438" height="80" alt="KELVIN AI"></a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a href="/" aria-current="page">Kelvin</a><a href="#connect">Connect</a><a href="/teaching">Teaching</a><a href="/capstone">Capstone</a>
+      </nav>
+      <a class="button button-small dashboard-link" href="/dashboard">Open dashboard</a>
+    </div>
   </header>
-  <main>
-    <section class="hero" aria-labelledby="hero-title">
+  <main id="main" tabindex="-1">
+    <section class="hero-stage" aria-labelledby="hero-title" data-motion-paused="true">
+    <div class="intro-atmosphere" aria-hidden="true"></div>
+    <div class="intro-fire" aria-hidden="true">
+      <svg class="intro-flames" viewBox="0 0 1200 500" preserveAspectRatio="xMidYMax slice" focusable="false">
+        <defs>
+          <linearGradient id="home-flame-gradient" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stop-color="#fa9b35"/><stop offset=".4" stop-color="#e9501b" stop-opacity=".9"/><stop offset="1" stop-color="#ba351b" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="home-core-gradient" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stop-color="#fff1b5"/><stop offset=".27" stop-color="#ffb04e"/><stop offset=".7" stop-color="#ff6425" stop-opacity=".75"/><stop offset="1" stop-color="#ff9c49" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g fill="url(#home-flame-gradient)" class="flame-back">
+          <path class="flame-ribbon" style="--speed:5.1s;--delay:-1.3s;--sway:-3deg" d="M40 500C6 370 150 337 113 206C210 269 158 351 210 379C263 318 225 242 287 162C267 285 378 321 345 500Z"/>
+          <path class="flame-ribbon" style="--speed:4.6s;--delay:-2.4s;--sway:3deg" d="M228 500C201 354 369 340 332 157C425 225 368 287 428 313C499 244 419 141 492 22C478 181 609 258 574 500Z"/>
+          <path class="flame-ribbon" style="--speed:5.5s;--delay:-.8s;--sway:-2deg" d="M476 500C444 356 598 296 576 173C621 210 621 257 644 292C718 215 643 115 718 39C691 190 817 262 760 500Z"/>
+          <path class="flame-ribbon" style="--speed:4.9s;--delay:-3s;--sway:3deg" d="M697 500C675 348 784 331 782 211C827 264 806 303 853 330C909 281 853 165 929 109C898 242 1061 333 1001 500Z"/>
+          <path class="flame-ribbon" style="--speed:5.4s;--delay:-1.7s;--sway:-3deg" d="M909 500C900 408 997 344 1008 272C1053 325 1009 355 1060 389C1104 369 1094 286 1145 236C1127 367 1229 416 1210 500Z"/>
+        </g>
+        <g fill="url(#home-core-gradient)" class="flame-front">
+          <path class="flame-ribbon" style="--speed:3.8s;--delay:-1.1s;--sway:2deg" d="M141 500C143 435 212 417 201 351C236 375 237 399 250 417C294 370 271 316 310 281C295 366 387 413 365 500Z"/>
+          <path class="flame-ribbon" style="--speed:4.3s;--delay:-2.1s;--sway:-2deg" d="M342 500C321 408 450 400 425 281C474 326 453 367 486 381C528 325 486 237 542 183C515 309 644 385 609 500Z"/>
+          <path class="flame-ribbon" style="--speed:4s;--delay:-.5s;--sway:2deg" d="M549 500C529 432 638 403 617 320C657 344 649 377 676 392C720 347 693 281 742 240C722 328 829 411 798 500Z"/>
+          <path class="flame-ribbon" style="--speed:4.7s;--delay:-2.8s;--sway:-2deg" d="M775 500C767 439 846 424 828 353C879 391 866 413 894 423C941 390 906 330 952 289C932 385 1037 429 1018 500Z"/>
+        </g>
+      </svg>
+      <div class="intro-embers"><i style="--x:8%;--drift:25px;--flight:3.8s;--delay:0s;--size:3px"></i><i style="--x:45%;--drift:-29px;--flight:4.45s;--delay:-0.47s;--size:2px"></i><i style="--x:82%;--drift:33px;--flight:5.1s;--delay:-0.94s;--size:2px"></i><i style="--x:34%;--drift:-37px;--flight:5.75s;--delay:-1.41s;--size:3px"></i><i style="--x:71%;--drift:41px;--flight:6.4s;--delay:-1.88s;--size:2px"></i><i style="--x:23%;--drift:-45px;--flight:7.05s;--delay:-2.3499999999999996s;--size:2px"></i><i style="--x:60%;--drift:49px;--flight:3.8s;--delay:-2.82s;--size:3px"></i><i style="--x:12%;--drift:-53px;--flight:4.45s;--delay:-3.29s;--size:2px"></i><i style="--x:49%;--drift:57px;--flight:5.1s;--delay:-3.76s;--size:2px"></i><i style="--x:86%;--drift:-61px;--flight:5.75s;--delay:-4.2299999999999995s;--size:3px"></i><i style="--x:38%;--drift:65px;--flight:6.4s;--delay:-4.699999999999999s;--size:2px"></i><i style="--x:75%;--drift:-69px;--flight:7.05s;--delay:-5.17s;--size:2px"></i><i style="--x:27%;--drift:73px;--flight:3.8s;--delay:-5.64s;--size:3px"></i><i style="--x:64%;--drift:-77px;--flight:4.45s;--delay:-6.109999999999999s;--size:2px"></i><i style="--x:16%;--drift:81px;--flight:5.1s;--delay:-6.58s;--size:2px"></i><i style="--x:53%;--drift:-85px;--flight:5.75s;--delay:-7.05s;--size:3px"></i><i style="--x:90%;--drift:89px;--flight:6.4s;--delay:-7.52s;--size:2px"></i><i style="--x:42%;--drift:-93px;--flight:7.05s;--delay:-7.989999999999999s;--size:2px"></i><i style="--x:79%;--drift:97px;--flight:3.8s;--delay:-8.459999999999999s;--size:3px"></i><i style="--x:31%;--drift:-101px;--flight:4.45s;--delay:-8.93s;--size:2px"></i><i style="--x:68%;--drift:105px;--flight:5.1s;--delay:-9.399999999999999s;--size:2px"></i><i style="--x:20%;--drift:-109px;--flight:5.75s;--delay:-9.87s;--size:3px"></i></div>
+      <div class="intro-fire-bed"></div>
+    </div>
+    <div class="hero wrap">
       <div class="hero-copy">
-        <p class="eyebrow">Penn State ME 300 · Engineering Thermodynamics</p>
-        <h1 id="hero-title">Bring your course into your AI conversation.</h1>
-        <p class="lead">Kelvin lets a compatible AI assistant look up ME 300 topics, course materials, and tutoring approaches while you ask questions. You stay in your usual chat app.</p>
-        <div class="hero-actions"><a class="button" href="#connect">Connect Kelvin</a><a class="text-link" href="#how-it-works">See how it works</a></div>
+        <p class="eyebrow">Penn State · ME 300 · Engineering Thermodynamics</p>
+        <h1 id="hero-title">Your ME 300 tutor,<br> <span>right where you<br> already use AI.</span></h1>
+        <p class="lead">Bring your course materials into your AI conversation, with guidance that helps you work through the next question.</p>
+        <div class="actions"><a class="button" href="#connect">Connect Kelvin</a><a class="text-link" href="/teaching">See how Kelvin teaches</a></div>
+        <p class="hero-note">A Penn State engineering capstone. An evolving course assistant.</p>
       </div>
-      <div class="context-card" aria-label="Example Kelvin question">
-        <span class="card-label">Try asking</span>
-        <p class="question">“Why is enthalpy used in the turbine energy balance? Use Kelvin's ME 300 material.”</p>
-        <div class="context-line"><span class="dot" aria-hidden="true"></span><span>Find the relevant course topic</span></div>
-        <div class="context-line"><span class="dot" aria-hidden="true"></span><span>Read the card and related misconceptions</span></div>
-        <div class="context-line"><span class="dot" aria-hidden="true"></span><span>Explain the next step in your chat</span></div>
+    </div>
+    </section>
+    <section id="how-it-works" class="section wrap system-section" aria-labelledby="how-title">
+      <div class="section-heading two-column-heading">
+        <div><p class="eyebrow">What KELVIN connects</p><h2 id="how-title">Your course.<br> A shared path to learning.</h2></div>
+        <p>KELVIN connects your AI app to your ME 300 class, while helping professors understand where students need support.</p>
+      </div>
+      <figure class="kelvin-system" aria-labelledby="how-title" aria-describedby="system-caption">
+        <svg class="system-wires" aria-hidden="true" focusable="false"></svg>
+        <div class="system-grid">
+          <div class="system-node system-question" data-flow-node="question"><span class="small-label">Start with a question</span><h3>A student asks</h3><p>“How do I choose a system boundary?”</p></div>
+          <div class="system-node system-course" data-flow-node="course"><span class="small-label">Provided by the professor</span><h3>Their ME 300 class</h3><p>Course materials + course timing</p><span class="system-detail">Lectures · assignments · exams</span></div>
+          <div class="system-node system-ai" data-flow-node="ai"><span class="small-label">The student’s conversation</span><h3>Their AI app</h3><p>Where the student already asks and learns.</p><span class="system-mobile-step">Requests course context through MCP ↓</span></div>
+          <div class="system-node system-mcp" data-flow-node="mcp"><span class="small-label">The course connection</span><h3>KELVIN <span>MCP</span></h3><p>Retrieves the selected class’s materials, teaching guidance, and course timing.</p><p class="system-mobile-course">From the professor: lectures, assignments, and exams.</p></div>
+          <div class="system-node system-help" data-flow-node="help"><span class="small-label">Back in the student’s AI app</span><h3>Course-grounded help</h3><p>Explanations, hints, and feedback for the next step.</p></div>
+          <div class="system-node system-professor" data-flow-node="professor"><span class="small-label">Question trends in the dashboard</span><h3>Professor insight</h3><p>Identify shared difficulties. Adapt teaching and course material.</p></div>
+          <div class="system-node system-learning" data-flow-node="learning"><span class="small-label">A shared goal</span><h3>Student learning</h3><p>Supported in the chat. Reinforced in class.</p></div>
+        </div>
+        <figcaption id="system-caption">The AI requests course context through MCP. Professors see aggregate patterns in that activity and can use them to improve teaching.<span class="system-mobile-return">↺ Updated course material supports the next conversation.</span></figcaption>
+      </figure>
+      <a class="text-link system-teaching-link" href="/teaching">Explore KELVIN’s teaching decisions <span aria-hidden="true">→</span></a>
+    </section>
+    <section id="connect" class="connect-section" aria-labelledby="connect-title">
+      <div class="wrap connect-layout">
+        <div class="connect-intro"><p class="eyebrow">Your course. Your conversation.</p><h2 id="connect-title">Let’s get<br> connected.</h2><p>Use Kelvin in an AI app that supports remote Model Context Protocol (MCP) connections. Add the address and follow your app’s connection prompts. Use a course account for your selected course and saved reflections.</p><details class="mcp-explainer"><summary>What is an MCP server?</summary><p>MCP is a way for AI assistants to use tools outside the chat. Kelvin is the course connection: your assistant can request a course map, find a topic, and read the relevant material before answering.</p></details><p class="connection-help">Already set up? <a href="/dashboard">Open your dashboard</a>.</p></div>
+        <div class="connect-content">
+          <div class="endpoint-card">
+            <label for="mcp-address" class="small-label">Kelvin MCP address</label>
+            <div class="endpoint-control"><input id="mcp-address" type="text" value="https://kelvin.me.psu.edu/mcp" readonly spellcheck="false" aria-describedby="copy-status"><button class="button" type="button" data-copy="mcp-address" aria-label="Copy Kelvin MCP address" hidden>Copy address</button></div>
+            <p id="copy-status" class="copy-status" role="status" aria-live="polite">Copy the full address, including /mcp.</p>
+          </div>
+          <div class="guide-list">
+            <details class="client-guide" open><summary><span><strong>Claude</strong><small>Connect a remote MCP server</small></span><span class="expand-icon" aria-hidden="true"></span></summary><div class="guide-body"><ol><li>Open the connectors area in Claude and add a custom connector.</li><li>Name it <strong>Kelvin</strong> and paste the MCP address above.</li><li>Complete sign-in if prompted. For a course account, use the account address below, enter your PSU email, and select your professor’s course.</li><li>Enable Kelvin in a conversation and ask it to use your ME 300 material.</li></ol><p>Availability and setup depend on your account or workspace. <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noopener noreferrer">Claude’s connector guide <span class="sr-only">(opens in a new tab)</span></a></p></div></details>
+            <details class="client-guide"><summary><span><strong>ChatGPT</strong><small>Connect through a supported custom MCP connection</small></span><span class="expand-icon" aria-hidden="true"></span></summary><div class="guide-body"><ol><li>Check that your account or workspace supports custom MCP connections. An administrator may need to enable access.</li><li>Follow ChatGPT’s custom MCP setup and enter the Kelvin MCP address.</li><li>Follow any authentication prompts. For a course account, use the account address below with OAuth and complete Kelvin’s email and course selection.</li><li>Select or enable Kelvin in your chat, then ask a course question.</li></ol><p>Menu names and availability can change. <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noopener noreferrer">ChatGPT’s MCP guide <span class="sr-only">(opens in a new tab)</span></a></p></div></details>
+            <details class="client-guide"><summary><span><strong>Another MCP client</strong><small>Remote HTTPS MCP with OAuth</small></span><span class="expand-icon" aria-hidden="true"></span></summary><div class="guide-body"><ol><li>Find your client’s option to add a remote MCP server.</li><li>Paste the full Kelvin MCP address.</li><li>Follow any sign-in prompts. Use the account address below with OAuth to select your course and save reflections.</li><li>Enable the available tools and ask your assistant to use Kelvin for an ME 300 topic.</li></ol><p>For clients such as Gemini, check the provider’s current support for custom remote MCP connections before setting up.</p></div></details>
+          </div>
+          <details class="account-connection mcp-explainer"><summary>Course account &amp; saved reflections</summary><p>Use this address when you want to connect your selected course or save learning reflections. Complete the OAuth sign-in and course selection when prompted.</p><label for="account-mcp-address" class="sr-only">Kelvin course account MCP address</label><div class="endpoint-control"><input id="account-mcp-address" type="text" value="https://kelvin.me.psu.edu/mcp/account" readonly spellcheck="false" aria-describedby="account-copy-status"><button class="button" type="button" data-copy="account-mcp-address" aria-label="Copy Kelvin course account MCP address" hidden>Copy address</button></div><p id="account-copy-status" class="copy-status" role="status" aria-live="polite">Copy the full address, including /mcp/account.</p></details>
+          <details class="pilot-note"><summary>Before you connect: pilot access &amp; privacy</summary><div><p>The pilot asks for a PSU email but does not yet verify ownership. Use your own email and select your course.</p><p>Kelvin records tool requests, including questions and search text sent to its tools, for service health and course trends. It does not receive your whole chat transcript through MCP. Learning reflections are saved when you explicitly ask.</p><p>Check answers against course materials. Use your current Canvas section for dates, grading, and policies, and follow your instructor’s rules for AI use.</p></div></details>
+        </div>
       </div>
     </section>
-    <section class="how" id="how-it-works" aria-labelledby="how-title">
-      <div class="section-head">
-        <p class="eyebrow">The short version</p>
-        <h2 id="how-title">What is an MCP server?</h2>
-        <p>Model Context Protocol (MCP) is a way for an AI assistant to use tools outside its own chat. Kelvin is the course tool: your assistant can request a course map, search for a topic, and read the matching material before it answers.</p>
-      </div>
-      <div class="steps">
-        <article class="step"><span class="step-number">1</span><h3>You ask in your chat</h3><p>Ask a normal ME 300 question. Name Kelvin if your assistant does not select it automatically.</p></article>
-        <article class="step"><span class="step-number">2</span><h3>Kelvin supplies context</h3><p>It offers topic and misconception cards, teaching skills, and files your instructor has added for your course.</p></article>
-        <article class="step"><span class="step-number">3</span><h3>Your assistant responds</h3><p>The assistant uses that material to guide you. Kelvin also has a question-first tutoring tool backed by the GB10's model.</p></article>
-      </div>
-      <div class="plain-note"><strong>What gets recorded?</strong> Kelvin logs requests and MCP tool activity for service health and course trends. It does not receive your whole chat transcript through MCP. Learning reflections are saved when you explicitly ask. The pilot asks for a PSU email but does not verify ownership yet.</div>
-      <div class="plain-note"><strong>Assignments stay in Canvas.</strong> Kelvin helps you study course material; submit your graded work through your course's Canvas page.</div>
-    </section>
-    <section class="connect-section" id="connect" aria-labelledby="connect-title">
-      <div class="section-head"><p class="eyebrow">Get connected</p><h2 id="connect-title">Choose your chat app</h2><p>Use the same Kelvin address in each app. Connection menus and plan support differ, so follow the guide for yours.</p></div>
-      <div class="connector"><div><span class="card-label">Kelvin MCP address</span><p>Copy the full URL, including <code>/mcp</code>.</p></div><code class="server-url">https://kelvin.me.psu.edu/mcp</code></div>
-      <div class="guide-list">
-        <details class="client-guide" open><summary><span><strong>Claude</strong><small>Free, Pro, Max, Ultra, Team, Enterprise</small></span><span class="guide-action">Steps</span></summary>
-          <ol><li>Open <strong>Customize → Connectors</strong> and choose <strong>Add custom connector</strong>. On some accounts this is under <strong>Plugins</strong>.</li><li>Name it <strong>Kelvin</strong> and enter the URL above.</li><li>Continue with the detected sign-in settings. On Kelvin's page, enter your PSU email and choose your professor's course.</li><li>Enable Kelvin in your conversation and try the sample question above.</li></ol>
-          <p class="guide-foot">Claude Free allows one custom connector. <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">Claude's connector guide</a></p>
-        </details>
-        <details class="client-guide"><summary><span><strong>ChatGPT</strong><small>Business and Enterprise/Edu; Pro has limited read access</small></span><span class="guide-action">Steps</span></summary>
-          <ol><li>Check that your plan or workspace allows custom MCP connections. ChatGPT Free does not currently offer direct custom MCP setup.</li><li>On ChatGPT web, open <strong>Plugins → Add custom MCP server</strong> and enter the URL above. Your workspace admin may need to approve it.</li><li>Choose OAuth sign-in, review the tools and permissions, and create the connection.</li><li>In a new chat, select Kelvin with <strong>@</strong> and ask a thermodynamics question.</li></ol>
-          <p class="guide-foot">Pro connections are limited to read/fetch tools, so some Kelvin features may be unavailable. <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt">ChatGPT's MCP guide</a></p>
-        </details>
-        <details class="client-guide"><summary><span><strong>Gemini</strong><small>Personal Google account; US, 18+, English, Keep Activity on</small></span><span class="guide-action">Steps</span></summary>
-          <ol><li>On a computer, open <strong>Settings → Connected Apps</strong>. If needed, open <strong>Personal Intelligence → Connected Apps</strong>.</li><li>Under <strong>Custom apps</strong>, choose <strong>Add a custom app</strong> and enter the URL above.</li><li>Continue through sign-in. On Kelvin's page, enter your PSU email and choose your professor's course.</li><li>In chat, type <strong>@</strong> and select Kelvin.</li></ol>
-          <p class="guide-foot">This feature does not support school Google accounts. <a href="https://support.google.com/gemini/answer/17209137">Gemini's custom app guide</a></p>
-        </details>
-        <details class="client-guide"><summary><span><strong>Another MCP client</strong><small>Remote HTTPS MCP and OAuth required</small></span><span class="guide-action">Steps</span></summary>
-          <ol><li>Find the option to add a <strong>remote MCP server</strong>.</li><li>Paste the URL above as the server address.</li><li>Allow OAuth sign-in and choose your course on Kelvin's page.</li><li>Enable Kelvin's tools and ask the client to use Kelvin for an ME 300 topic.</li></ol>
-        </details>
-      </div>
-      <div class="dashboard-callout"><div><h2>Already connected?</h2><p>Open the dashboard to see your learning reflections or, if you teach the course, its content and activity trends.</p></div><a class="button" href="/dashboard">Open dashboard</a></div>
-    </section>
+    <section class="section wrap capstone-teaser" aria-labelledby="capstone-title"><div><p class="eyebrow">Built by listening · Fall 2026</p><h2 id="capstone-title">Good questions<br> shaped Kelvin, too.</h2><p>Student surveys, interviews, and faculty conversations helped define what useful AI support should look like. Explore the research, team reflections, and prototypes behind the project.</p><a class="button button-outline" href="/capstone">Explore the capstone</a></div><div class="research-preview"><p class="small-label">From the needs assessment</p><blockquote>Help students decide<br> what to do next.<br> <em>Keep them thinking.</em></blockquote><p>A design direction informed by student and faculty feedback.</p><a class="text-link" href="/capstone#needs">Read the findings</a></div></section>
   </main>
-  <footer><span>Built by the Thermodynamics AI Tutor Capstone team at Penn State.</span><a href="https://github.com/Thermodynamics-AI-Tutor-Capstone/kelvin-pilot">View the project on GitHub</a></footer>
+  <footer class="site-footer"><div class="wrap"><div class="footer-top"><a class="wordmark" href="/">KELVIN</a><p>A course companion.<br> A Penn State engineering capstone.</p><nav aria-label="Footer navigation"><a href="#connect">Connect</a><a href="/teaching">How Kelvin teaches</a><a href="/capstone">Capstone</a><a href="/dashboard">Dashboard</a><a href="https://github.com/Thermodynamics-AI-Tutor-Capstone/kelvin-pilot">GitHub</a></nav></div><div class="footer-bottom"><span>Engineering Thermodynamics · ME 300</span><span>Pilot in development · Fall 2026</span></div></div></footer>
 </body>
 </html>

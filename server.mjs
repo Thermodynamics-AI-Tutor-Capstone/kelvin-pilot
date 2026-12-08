@@ -36,6 +36,24 @@ const dashboardResourceUrl = new URL('/dashboard-data', origin);
 const dashboardOrigin = process.env.KELVIN_DASHBOARD_ORIGIN || origin;
 const landingHtml = readFileSync(new URL('./landing/index.html', import.meta.url));
 const landingCss = readFileSync(new URL('./landing/style.css', import.meta.url));
+const capstoneHtml = readFileSync(new URL('./landing/capstone.html', import.meta.url));
+const teachingHtml = readFileSync(new URL('./landing/teaching.html', import.meta.url));
+// Keep public assets explicit; never expose the application or data directory.
+const landingAssets = [
+  ['app.js', 'text/javascript'], ['capstone.js', 'text/javascript'],
+  ['content.js', 'text/javascript'], ['evidence.js', 'text/javascript'],
+  ['assets/penn-state-mechanical-engineering.png', 'image/png'],
+  ['assets/penn-state-mechanical-engineering-mobile.png', 'image/png'],
+  ['assets/kelvin-wordmark-v2.svg', 'image/svg+xml'],
+  ['assets/keragyn-hocker.png', 'image/png'],
+  ['assets/lance-streuber.png', 'image/png'],
+  ['assets/yaser-balamash.png', 'image/png'],
+  ['assets/luke-dudeck.jpg', 'image/jpeg'],
+  ['assets/austen-howard.png', 'image/png'],
+  ['assets/kristopher-pelkey.png', 'image/png'],
+  ['fonts/Roboto.ttf', 'font/ttf'], ['fonts/RobotoSlab.ttf', 'font/ttf'],
+  ['fonts/Roboto-OFL.txt', 'text/plain'], ['fonts/RobotoSlab-LICENSE.txt', 'text/plain']
+].map(([path, type]) => ({ path: `/landing/${path}`, type, body: readFileSync(new URL(`./landing/${path}`, import.meta.url)) }));
 const dashboardHtml = readFileSync(new URL('./dashboard/index.html', import.meta.url));
 const dashboardJs = readFileSync(new URL('./dashboard/app.js', import.meta.url));
 const dashboardLibraryJs = readFileSync(new URL('./dashboard/library.js', import.meta.url));
@@ -220,6 +238,9 @@ app.use(['/mcp', '/mcp/account'], express.json({ limit: '32kb', type: 'applicati
 app.use('/api', express.json({ limit: '3mb' }));
 app.get('/', (_req, res) => res.type('html').send(landingHtml));
 app.get('/landing/style.css', (_req, res) => res.type('css').send(landingCss));
+app.get('/capstone', (_req, res) => res.type('html').send(capstoneHtml));
+app.get('/teaching', (_req, res) => res.type('html').send(teachingHtml));
+for (const asset of landingAssets) app.get(asset.path, (_req, res) => res.type(asset.type).send(asset.body));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'kelvin-mcp', cards: cards.size }));
 app.get('/ready', async (_req, res) => {
   const [database, model] = await Promise.all([persistenceReady(), modelReady()]);

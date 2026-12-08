@@ -44,7 +44,7 @@ signout.addEventListener('click', async () => {
 });
 async function welcome() {
   signout.classList.add('hidden'); identity.textContent = '';
-  app.innerHTML = `<div class="welcome-screen"><section class="intro"><p class="eyebrow">Your course workspace</p><h1>Welcome to Kelvin</h1><p class="lead">Choose how you use Kelvin to open your dashboard.</p></section>
+  app.innerHTML = `<div class="welcome-screen"><section class="intro"><p class="eyebrow">Your course workspace</p><h1>Welcome to KELVIN</h1><p class="lead">Choose how you use Kelvin to open your dashboard.</p></section>
     <div class="entry-grid"><section class="panel entry-card"><span class="entry-icon" aria-hidden="true">S</span><h2>Student</h2><p>Use the PSU email you connected to Kelvin in your chat app. This pilot does not verify email ownership yet.</p>
       <form id="student-form"><label>PSU email<input type="email" name="email" placeholder="you@psu.edu" autocomplete="email" required></label>
       <button class="button full">Open dashboard</button></form></section>
@@ -141,7 +141,7 @@ function chart(title, series, field, color) {
   const delta = series.length === 14 && previous ? Math.round((recent - previous) / previous * 100) : null;
   return `<section class="panel chart-card"><div class="chart-title"><h2>${title}</h2>${delta === null ? '' :
     `<span class="chart-delta">${delta > 0 ? '+' : ''}${delta}% vs prior 7 days</span>`}</div>
-    <svg viewBox="0 0 620 165" role="img" aria-label="${title} over 14 days"><line x1="44" y1="128" x2="566" y2="128" stroke="#cad7dc"/>
+    <svg viewBox="0 0 620 165" role="img" aria-label="${title} over 14 days"><line x1="44" y1="128" x2="566" y2="128" stroke="#cad5e2"/>
     <text x="4" y="22" class="axis">${max}</text><text x="18" y="132" class="axis">0</text>${paths}${dots}
     <text x="44" y="153" class="axis">${escapeHtml(series[0]?.date || '')}</text><text x="490" y="153" class="axis">${escapeHtml(series.at(-1)?.date || '')}</text></svg>
     <details><summary>View daily values</summary><div class="daily-list">${series.map(point => `<span>${escapeHtml(point.date)}</span><span>${point[field] === null ? 'Hidden' : point[field]}</span>`).join('')}</div></details></section>`;
@@ -175,8 +175,8 @@ function lessonComparison(items, title, showCourse = false) {
 }
 function activityMix(items) {
   const categories = [
-    ['Open material', ['get_card', 'get_course_file'], '#247a82'],
-    ['Ask or search', ['ask_kelvin', 'search_course'], '#ba7446'],
+    ['Open material', ['get_card', 'get_course_file'], '#1e407c'],
+    ['Ask or search', ['ask_kelvin', 'search_course'], '#8b3e17'],
     ['Save learning', ['save_reflection'], '#7774ae']
   ];
   const counts = categories.map(([name, tools, color]) => ({ name, color,
@@ -215,8 +215,8 @@ async function renderOverallActivity() {
   body.querySelector('#overview-loading')?.remove();
   if (data.demoData) body.querySelector('.section-title h2')?.insertAdjacentHTML('beforeend', '<span class="sample-badge">Demo data</span>');
   body.insertAdjacentHTML('beforeend', `${lessonComparison(data.lessonTrends, 'Lessons and files opened', true)}
-    <div class="chart-grid">${chart('Student requests by day', data.timeline, 'requests', '#247a82')}${activityMix(data.tools)}</div>
-    <details class="more-detail"><summary>More course context</summary><div class="chart-grid">${chart('Saved reflections by day', data.timeline, 'reflections', '#ba7446')}${rankedBars(data.courses, 'Calls by course',
+    <div class="chart-grid">${chart('Student requests by day', data.timeline, 'requests', '#1e407c')}${activityMix(data.tools)}</div>
+    <details class="more-detail"><summary>More course context</summary><div class="chart-grid">${chart('Saved reflections by day', data.timeline, 'reflections', '#8b3e17')}${rankedBars(data.courses, 'Calls by course',
       Object.fromEntries(state.courses.map(course => [course.id, course.title])))}</div></details>`);
 }
 function renderActivity() {
@@ -230,9 +230,9 @@ function renderActivity() {
     ${state.account.role === 'sample' ? '' : overviewSelector()}</div>
     ${!data || data.suppressed ? `<div class="panel empty-state"><h2>No class activity to show yet</h2><p>Charts appear after five students use this course.</p></div>` :
     `${lessonComparison(data.cardTrends, 'Lessons and files opened')}
-    <div class="chart-grid">${chart('Student requests by day', data.timeline, 'requests', '#247a82')}${activityMix(data.tools)}</div>
+    <div class="chart-grid">${chart('Student requests by day', data.timeline, 'requests', '#1e407c')}${activityMix(data.tools)}</div>
     <div class="chart-grid">${comparison(data.questionTrends, 'Topics students searched')}${comparison(data.misconceptionTrends, 'Misconceptions tagged in reflections')}</div>
-    <details class="more-detail"><summary>More learning context</summary><div class="chart-grid">${chart('Saved reflections by day', data.timeline, 'reflections', '#ba7446')}${comparison(data.topicTrends, 'Topics in saved reflections')}</div></details>
+    <details class="more-detail"><summary>More learning context</summary><div class="chart-grid">${chart('Saved reflections by day', data.timeline, 'reflections', '#8b3e17')}${comparison(data.topicTrends, 'Topics in saved reflections')}</div></details>
     ${sample ? '' : `<section class="panel"><h2>Class takeaway</h2><p>${escapeHtml(real?.insight?.conclusion || 'No takeaway yet.')}</p>
     ${real?.insight?.suggestion ? `<p><strong>Suggested teaching move:</strong> ${escapeHtml(real.insight.suggestion)} <small>Model-generated from aggregate counts</small></p>` : ''}
     <p class="muted">${real?.insight ? `${real.insight.sourceCount} source calls · ${real.insight.studentCount} students · generated ${escapeHtml(new Date(real.insight.generatedAt).toLocaleString())}` : ''}</p>
@@ -302,8 +302,8 @@ function renderLearning() {
     <section class="panel"><h2>Saved learning</h2>${data?.reflections?.length ? `<div class="record-list">${data.reflections.map(item =>
     `<article class="record"><time>${escapeHtml(new Date(item.at).toLocaleDateString())} · ${escapeHtml(item.courseTitle || '')}</time><p>${escapeHtml(item.statement)}</p><small>Topics: ${escapeHtml((item.topics || []).join(', ') || 'Classification pending')}</small></article>`).join('')}</div>` :
     '<p class="muted">No saved notes yet.</p>'}</section>
-    <div class="chart-grid">${chart('My Kelvin requests · 14 days', data?.timeline || [], 'requests', '#247a82')}
-      ${chart('My saved reflections · 14 days', data?.timeline || [], 'reflections', '#ba7446')}</div>
+    <div class="chart-grid">${chart('My Kelvin requests · 14 days', data?.timeline || [], 'requests', '#1e407c')}
+      ${chart('My saved reflections · 14 days', data?.timeline || [], 'reflections', '#8b3e17')}</div>
     <details class="panel"><summary>Review individual Kelvin requests</summary>${data?.calls?.length ? `<div class="record-list">${data.calls.slice(0,12).map(item =>
       `<div class="record"><time>${escapeHtml(new Date(item.at).toLocaleString())} · ${escapeHtml(item.client)}</time>
       <strong>${escapeHtml(item.tool || 'MCP request')}</strong><p>${escapeHtml(item.arguments?.question || item.arguments?.query || '')}</p>
@@ -403,8 +403,8 @@ async function renderAdminDetail() {
       <small>${escapeHtml(detail.learning.sourceCount || 0)} evidence items · ${escapeHtml(detail.learning.modelStatus || 'pending')}</small></section>` : ''}
     ${detail.ownedCourses.length ? `<div class="owned-courses"><h3>Faculty courses</h3>${detail.ownedCourses.map(course =>
       `<button class="button secondary" data-open-course="${escapeHtml(course.id)}">${escapeHtml(course.code)} · ${escapeHtml(course.title)}</button>`).join('')}</div>` : ''}
-    <div class="chart-grid">${chart('MCP requests · 14 days', activity.timeline, 'requests', '#247a82')}
-      ${chart('Saved reflections · 14 days', activity.timeline, 'reflections', '#ba7446')}</div>
+    <div class="chart-grid">${chart('MCP requests · 14 days', activity.timeline, 'requests', '#1e407c')}
+      ${chart('Saved reflections · 14 days', activity.timeline, 'reflections', '#8b3e17')}</div>
     <details class="account-edit"><summary>Edit account</summary><form id="account-edit-form"><label>Name<input name="name" required maxlength="120" value="${escapeHtml(account.name || '')}"></label>
       <label>Role<select name="role">${['student','instructor','researcher','operator'].map(role => `<option value="${role}" ${role === account.role ? 'selected' : ''}>${role}</option>`).join('')}</select></label>
       <label>Course<select name="courseId"><option value="">No course</option>${state.courses.map(course =>
