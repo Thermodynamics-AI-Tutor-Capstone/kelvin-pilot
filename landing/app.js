@@ -27,7 +27,7 @@ export function setupScrollReveals({ document: page = globalThis.document, windo
     '.teaching-situations > details', '.teaching-feedback',
     '.teaching-foundation', '.decision-assessment > article', '.decision-method-note', '.connect-intro', '.endpoint-card', '.client-guide',
     '.account-connection', '.pilot-note', '.capstone-teaser > div',
-    '.research-stage', '.research-takeaway', '.deliverable-row', '.usage-layout > *',
+    '.research-intro', '.research-sample', '.deliverable-row', '.usage-finding',
     '.practice-guide', '.prototype-card', '.creator-card', '.usage-cloud-heading', '.usage-cloud-words', '.usage-theme-detail'
   ].join(', ');
   const hashTarget = () => {

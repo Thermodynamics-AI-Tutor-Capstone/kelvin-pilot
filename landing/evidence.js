@@ -40,7 +40,7 @@ export const evidence = {
       "Want hints only when they ask",
       40,
       57,
-      "Q6.3"
+      "Q6.3 (students who chose one of the three hint timings)"
     ],
     [
       "Comfortable with anonymous summary (4-5)",
@@ -536,13 +536,7 @@ export const evidence = {
       "Which resources have helped you learn the most in ME 300?"
     ],
     [
-      "Help from the instructor",
-      2,
-      68,
-      "Which resources have helped you learn the most in ME 300?"
-    ],
-    [
-      "TAs, or tutors",
+      "Help from the instructor, TAs, or tutors",
       2,
       68,
       "Which resources have helped you learn the most in ME 300?"
@@ -951,7 +945,7 @@ export const evidence = {
     ]
   ],
   "source": {
-    "survey": "Survey_Stats_Evidence.xlsx and Survey_Stats_Results.xlsx",
+    "survey": "Survey_Stats_Evidence.xlsx, Survey_Stats_Results.xlsx, and Thermodynamics_AI_Tutor_Student_Survey_Final_Data_No_Students_Emails.xlsx",
     "needs": "KELVIN AI: ME 300 Student Needs Assessment, final report and faculty focus group summary",
     "usage": "KELVIN Academic AI Usage Report (Weeks 4–9), individual reflections, and Week 12 Progress Report"
   }
