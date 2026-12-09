@@ -51,6 +51,12 @@ test('evidence filters preserve denominators and distinguish empty search result
   assert.equal(filterEvidenceRows('tests', 'pressure and temperature fall between table entries').length, 1);
 });
 
+test('the learning-resources table preserves the single instructor, TA, or tutor choice', () => {
+  const rows = filterEvidenceRows('options', 'Which resources have helped you learn the most');
+  const staffHelp = rows.filter(([label]) => /instructor|TAs|tutors/.test(label));
+  assert.deepEqual(staffHelp.map(row => row.slice(0, 3)), [['Help from the instructor, TAs, or tutors', 2, 68]]);
+});
+
 // Small DOM/event doubles exercise the reveal lifecycle without relying on
 // timer delays. Browser checks cover the actual layout and CSS transitions.
 function revealFixture({ hash = '', reduced = false } = {}) {

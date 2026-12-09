@@ -51,6 +51,7 @@ const landingAssets = [
   ['assets/luke-dudeck.jpg', 'image/jpeg'],
   ['assets/austen-howard.png', 'image/png'],
   ['assets/kristopher-pelkey.png', 'image/png'],
+  ['assets/kristopher-pelkey-portrait.jpg', 'image/jpeg'],
   ['fonts/Roboto.ttf', 'font/ttf'], ['fonts/RobotoSlab.ttf', 'font/ttf'],
   ['fonts/Roboto-OFL.txt', 'text/plain'], ['fonts/RobotoSlab-LICENSE.txt', 'text/plain']
 ].map(([path, type]) => ({ path: `/landing/${path}`, type, body: readFileSync(new URL(`./landing/${path}`, import.meta.url)) }));

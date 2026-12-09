@@ -13,7 +13,7 @@ The dashboard now carries the public site's identity: official PSU Mechanical En
 
 Dashboard branding checks: desktop entry, professor sign-in/create-account toggle, sample activity charts, and course-content controls render correctly. The official masthead and selected wordmark decode successfully. The 375px sample workspace and 320px entry layout have no horizontal page overflow; the workspace tab strip retains its own horizontal scroll. Browser verification used the sample view without signing in or modifying course data. Live authentication and physical-device behavior were not tested.
 
-The chosen tagline is “Your ME 300 tutor, right where you already use AI.” The header uses the official Mechanical Engineering masthead and the team's selected all-caps KELVIN AI v2 wordmark. The full header scrolls away normally. There is no floating/translucent wordmark and no animation button.
+The chosen tagline is “Your ME 300 tutor, right where you already use AI.” The header uses the official Mechanical Engineering masthead and the team's selected all-caps KELVIN AI v2 wordmark. Its four navigation links stay in one row at the top while the page scrolls. The MCP connection instructions remain at `/#connect`.
 
 Official masthead sources are https://www.me.psu.edu/assets/images/me-header.png and https://www.me.psu.edu/assets/images/me-header-mobile.png. Local copies match those files. On narrower screens the university masthead sits above the compact navigation. The homepage uses a continuous navy-and-ember gradient.
 
@@ -59,15 +59,25 @@ The pacing implementation uses instructor-imported lecture, assignment, and exam
 
 ## Content still needed for publication
 
-The creator grid at /capstone#creators has three columns by two rows on desktop, two columns on tablet, and one on mobile. All six team-supplied names and original portraits are included: Lance Streuber, Luke Dudeck, Austen Howard, Yaser Balamash, Kristopher Pelkey, and Keragyn Hocker. Portrait framing uses CSS, preserving the original image files. Austen's contribution details remain a placeholder.
+The creator grid at /capstone#creators has three columns by two rows on desktop, two columns on tablet, and one on mobile. Each profile includes a team-supplied portrait, role, contribution, and biggest takeaway. The circular frames use CSS. Kristopher Pelkey’s card uses a headshot cropped from his approved 2160 × 2880 photo on slide 5 of the team’s final prototype presentation.
 
 Creator bios use the same three fields: **Role** (short title), **Contribution** (one sentence about concrete work), and **Biggest takeaway** (one concise lesson). Role labels and summaries are polished from each person's supplied text; paraphrased takeaways are not presented as direct quotes. Lance, Yaser, and Kristopher's sources are their December 1–2 “Meet the Founders” email replies. Keragyn's source is the December 3 “Information for Website” email. Luke supplied his role, contribution, and exact takeaway in this chat. His quote is preserved verbatim. No personal email addresses or private email links are included in the public page. Preserve explicit placeholders rather than inventing missing biographies.
 
 Creator checks: all six portrait assets exactly match their supplied originals and return HTTP 200 with the correct image types. Browser review confirmed all six decode, portrait framing is readable, and the five completed bios appear in the expected order. The grid has three columns at 1280px and one at 375px with no horizontal overflow. No browser console errors were observed.
 
-Confirm final team/advisor credits, approved public deliverables, and project stage before publishing. SharePoint links require existing institutional access. Preserve chart denominators: 61 complete responses and tables with up to 68 eligible records describe different scopes. The original standalone web tutor remains in the historical record.
+Confirm final team/advisor credits, approved public deliverables, and project stage before publishing. SharePoint links require existing institutional access. The survey analysis includes 68 eligible responses, 61 complete and seven partial, after the 50% progress threshold and one test-response exclusion. Each chart and table uses its own question or test denominator. The original standalone web tutor remains in the historical record.
 
-## Skills and verification
+## Deliverable 2 evidence for the December 8 revision
+
+The roughly 2 billion tokens shown for the team are a contributor's retrospective estimate. The Deliverable 2 archive provides examples with different coverage. The December 1 quantitative audit found 398,043,177 tokens in one contributor's local Codex records, with counters in 33 of 35 sessions. A different contributor's Week 7 report estimated 120 million Claude Code tokens for October 1–8. A third contributor logged 13,522,054 tutor-related tokens for October 15–22. Their Word and HTML records describe the same usage. The source files do not provide complete logs for all six contributors.
+
+The Week 10 report compares 30–40 minutes of work preparing faculty focus-group questions and a presentation with a retrospective manual estimate of 3–5 hours. The Week 8 schedule update ran for 4–5 hours with AI, against a manual estimate of about 4 hours. The distinction between elapsed time and hands-on work matters for both charts. The weeks 10–11 report describes retrying ten transcripts individually after a batch stopped midway. Keep the public findings anonymous and retain the individual reports in Teams.
+
+## AI usage word cloud
+
+The 40 terms in `The AI Usage Word Cloud` come from the team's reports and reflections. Each entry in `landing/content.js` has either a direct quotation or a short editorial takeaway. Only direct quotations receive quotation marks. The public page keeps contributors anonymous. The [word-by-word review](WORD-CLOUD-REVIEW.md) records why each excerpt was kept, replaced, or summarized.
+
+## December 6 design and verification history
 
 Deliverable 2 opens with “Word Cloud for AI Reflection,” a traditional rounded word cloud with 40 words and phrases. Selecting a word displays a short quotation from a team source with a linked attribution. There is no theme menu. The data and source mapping are in `landing/content.js` (`usageThemes`, `usageThemeSources`, including `quote` and `quoteSource`). Native buttons form the cloud on desktop and wrap into readable text on narrow screens. The weekly-report selector remains below the cloud.
 
@@ -85,6 +95,6 @@ Latest focused checks passed all nine landing tests and the server integration t
 
 Section padding is now 48px per side on desktop (previously 96–104px) and 36px on mobile (previously 60px). The hero is shorter, and large internal gaps in Teaching, Capstone, and the footer are reduced. The chosen typography, masthead, wordmark, and automatic flames remain in place.
 
-The deliverable overview, section navigation, and full sections follow 1 → 2 → 3: tutor prototype and evaluation, AI usage and reflections, then student/staff feedback. Deliverable 1 was verified against slide 2 of the team's KELVIN Statement of Work deck. Deliverable 3 is headed “We listened to student and staff feedback.” Its three introductory metrics retain dates, counts, and labels; the descriptions and introductory scope paragraph marked for removal were deleted. Research tables and the source disclosure retain their question-specific denominators and scope information.
+The capstone hero introduces the team profiles. The deliverable overview and full sections follow in order from tutor prototype and evaluation to AI usage and then student/staff feedback. Deliverable 1 was verified against slide 2 of the team's KELVIN Statement of Work deck. Deliverable 3 is headed “We listened to student and staff feedback.” Its three introductory metrics retain dates, counts, and labels; the descriptions and introductory scope paragraph marked for removal were deleted. Research tables and the source disclosure retain their question-specific denominators and scope information.
 
 Browser checks confirmed the desktop feedback layout, ordered deliverables, working homepage scroll reveals and anchor behavior, stationary diagram nodes with ten connector paths, and 375px layouts for Home, Teaching, and Capstone without horizontal overflow. No browser console errors were observed. Temporary browser connectivity problems cleared before these final checks. The local Capstone preview remains at http://127.0.0.1:3337/capstone#needs. The December 6 pre-publication check passed all 14 Node tests. Deployment remains a separate release step.

@@ -75,8 +75,8 @@ The frontend uses HTML, CSS, and JavaScript, served by Node/Express. It has no R
 | --- | --- |
 | Homepage text, flame markup, learning diagram, Connect section | `landing/index.html` |
 | Teaching explanations and decision tree | `landing/teaching.html` |
-| Deliverable titles, section order, creator roles/bios | `landing/capstone.html` |
-| Word-cloud words, source quotations, report content | `landing/content.js` |
+| Deliverable titles, AI-use charts, section order, creator roles/bios | `landing/capstone.html` |
+| Word-cloud themes and anonymous excerpts | `landing/content.js` |
 | Survey/research data tables | `landing/evidence.js` |
 | Capstone rendering, filters, word selection | `landing/capstone.js` |
 | Shared website layout, spacing, colors, responsive styles | `landing/style.css` |
@@ -89,7 +89,9 @@ The frontend uses HTML, CSS, and JavaScript, served by Node/Express. It has no R
 
 Headers/footers are repeated across the three public HTML pages; keep shared edits consistent. The dashboard has its own header. When adding or renaming an image, font, or public JS module, also update the explicit `landingAssets` allowlist in `server.mjs`. Putting a file in `landing/assets/` alone does not expose its URL.
 
-Keep source quotations and research counts tied to their evidence. Creator profiles follow **Role / Contribution / Biggest takeaway**; Austen's details are still pending. Course-pacing behavior needs the coordinated backend release described in [LANDING-DRAFT.md](LANDING-DRAFT.md).
+Keep source quotations and research counts tied to their evidence. Creator profiles follow **Role / Contribution / Biggest takeaway**. Course-pacing behavior needs the coordinated backend release described in [LANDING-DRAFT.md](LANDING-DRAFT.md).
+
+When refreshing the survey options, check labels against the anonymized Qualtrics export. For Q3.8, “Help from the instructor, TAs, or tutors” is one choice selected by two of 68 students. The results workbook splits that label into two rows.
 
 ## 4. Make one focused change on your branch
 
@@ -103,7 +105,7 @@ Edit directly in VS Code or ask Codex to make a specific change. For example:
 
 > Read AGENTS.md and the relevant installed Emil design skill. Update only the creator cards in landing/capstone.html with this supplied text: [paste text]. Preserve the PSU masthead, selected KELVIN wordmark, existing styling, and other sections. Check the result at desktop and mobile widths.
 
-The team's design skills live in `.agents/skills/` and are included in the clone; no reinstall is needed. `AGENTS.md` explains which to use. Keep the chosen all-caps KELVIN logo, official PSU masthead, navy/ember theme, scrolling header, automatic flames, and reduced-motion support unless the team explicitly agrees to change them.
+The team's design skills live in `.agents/skills/`, and `AGENTS.md` explains which to use. The public pages share the all-caps KELVIN logo, official PSU masthead, navy/ember theme, responsive sticky header, automatic flames, and reduced-motion support.
 
 ## 5. Check and share your edit
 
